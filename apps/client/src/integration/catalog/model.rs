@@ -1,0 +1,147 @@
+use rorotify_core::Track;
+use rust_i18n::t;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CollectionKind {
+    Album,
+    Playlist,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Collection {
+    pub id: String,
+    pub kind: CollectionKind,
+    pub title: String,
+    pub subtitle: String,
+    pub artwork_url: Option<String>,
+    pub total: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SearchKind {
+    #[default]
+    All,
+    Albums,
+    Playlists,
+    Tracks,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Location {
+    #[default]
+    Albums,
+    Playlists,
+    LikedSongs,
+    Detail(Collection),
+    Filter {
+        source: Box<Location>,
+        query: String,
+    },
+    Search {
+        query: String,
+        kind: SearchKind,
+    },
+}
+
+impl Location {
+    pub fn is_search(&self) -> bool {
+        matches!(self, Self::Search { .. } | Self::Filter { .. })
+    }
+
+    pub fn source(&self) -> &Self {
+        match self {
+            Self::Filter { source, .. } => source,
+            _ => self,
+        }
+    }
+
+    pub fn query(&self) -> Option<&str> {
+        match self {
+            Self::Search { query, .. } | Self::Filter { query, .. } => Some(query),
+            _ => None,
+        }
+    }
+
+    pub fn is_overview(&self) -> bool {
+        matches!(
+            self,
+            Self::Search {
+                kind: SearchKind::All,
+                ..
+            }
+        )
+    }
+
+    pub fn is_tracks(&self) -> bool {
+        matches!(
+            self.source(),
+            Self::LikedSongs
+                | Self::Detail(_)
+                | Self::Search {
+                    kind: SearchKind::Tracks,
+                    ..
+                }
+        )
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Song {
+    pub track: Track,
+    pub number: usize,
+    pub disc: usize,
+    pub unavailable: bool,
+}
+
+#[derive(Debug)]
+pub struct CollectionTracks {
+    pub tracks: Vec<Track>,
+    pub skipped: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum Item {
+    Collection(Collection),
+    Song(Song),
+}
+
+impl Item {
+    pub fn kind_label(&self) -> String {
+        match self {
+            Self::Collection(c) => match c.kind {
+                CollectionKind::Album => t!("common.album").into_owned(),
+                CollectionKind::Playlist => t!("common.playlist").into_owned(),
+            },
+            Self::Song(_) => t!("common.track").into_owned(),
+        }
+    }
+
+    pub fn title(&self) -> &str {
+        match self {
+            Self::Collection(c) => &c.title,
+            Self::Song(s) => &s.track.title,
+        }
+    }
+
+    pub fn subtitle(&self) -> &str {
+        match self {
+            Self::Collection(c) => &c.subtitle,
+            Self::Song(s) => &s.track.artist,
+        }
+    }
+
+    pub fn artwork_url(&self) -> Option<&str> {
+        match self {
+            Self::Collection(c) => c.artwork_url.as_deref(),
+            Self::Song(s) => s.track.artwork_url.as_deref(),
+        }
+    }
+}
+
+#[derive(Clone, Default, Debug)]
+pub struct Page {
+    pub items: Vec<Item>,
+    pub offset: usize,
+    pub total: usize,
+    pub next: Option<usize>,
+}

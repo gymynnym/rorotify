@@ -1,0 +1,153 @@
+[tools]
+cargo-deny = "0.22.3"
+gitleaks = "8.30.1"
+go = "1.27.5"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
+golangci-lint = "2.16.0"
+lefthook = "2.3.2"
+rust = "1.100.1"
+
+[tasks."apps:client:build"]
+run = "cargo build -p rorotify"
+
+[tasks."apps:client:bundle"]
+run = "go -C scripts/bundle run . --product client"
+
+[tasks."apps:client:format:write"]
+run = "cargo fmt -p rorotify"
+
+[tasks."apps:client:format:check"]
+run = "cargo fmt -p rorotify -- --check"
+
+[tasks."apps:client:lint"]
+run = "cargo clippy -p rorotify --all-targets --all-features -- -D warnings"
+
+[tasks."apps:client:test"]
+run = "cargo test -p rorotify"
+
+[tasks."apps:client:audit"]
+run = "cargo deny check advisories bans licenses sources"
+
+[tasks."crates:core:format:write"]
+run = "cargo fmt -p rorotify-core"
+
+[tasks."crates:core:format:check"]
+run = "cargo fmt -p rorotify-core -- --check"
+
+[tasks."crates:core:lint"]
+run = "cargo clippy -p rorotify-core --all-targets --all-features -- -D warnings"
+
+[tasks."crates:core:test"]
+run = "cargo test -p rorotify-core"
+
+[tasks."crates:core:audit"]
+run = "cargo deny check advisories bans licenses sources"
+
+[tasks."crates:gam:format:write"]
+run = "cargo fmt -p rorotify-gam"
+
+[tasks."crates:gam:format:check"]
+run = "cargo fmt -p rorotify-gam -- --check"
+
+[tasks."crates:gam:lint"]
+run = "cargo clippy -p rorotify-gam --all-targets --all-features -- -D warnings"
+
+[tasks."crates:gam:test"]
+run = "cargo test -p rorotify-gam"
+
+[tasks."crates:gam:audit"]
+run = "cargo deny check advisories bans licenses sources"
+
+[tasks."apps:server:build"]
+run = "go -C apps/server build -o ../../target/rorotify-server ."
+
+[tasks."apps:server:format:write"]
+dir = "apps/server"
+run = "gofmt -s -w ."
+
+[tasks."apps:server:format:check"]
+dir = "apps/server"
+run = """
+unformatted=$(gofmt -s -l .)
+if [ -n "$unformatted" ]; then
+  printf '%s\n' "$unformatted"
+  exit 1
+fi
+"""
+
+[tasks."apps:server:lint"]
+dir = "apps/server"
+run = "golangci-lint run ./..."
+
+[tasks."apps:server:test"]
+run = "go -C apps/server test -race ./..."
+
+[tasks."apps:server:audit"]
+dir = "apps/server"
+run = "govulncheck ./..."
+
+[tasks."docs:markdown-hyperlinks:lint"]
+run = "go -C scripts/hooks run . markdown-hyperlinks"
+
+[tasks."repo:cjk:lint"]
+run = "go -C scripts/hooks run . cjk"
+
+[tasks."repo:branch-name:lint"]
+run = "go -C scripts/hooks run . branch-name"
+
+[tasks."repo:gitleaks:lint"]
+run = "gitleaks git --staged --config .gitleaks.toml --redact --no-banner"
+
+[tasks.build]
+depends = [
+  "apps:client:build",
+  "apps:server:build",
+]
+
+[tasks."format:write"]
+depends = [
+  "apps:client:format:write",
+  "crates:core:format:write",
+  "crates:gam:format:write",
+  "apps:server:format:write",
+]
+
+[tasks."format:check"]
+depends = [
+  "apps:client:format:check",
+  "crates:core:format:check",
+  "crates:gam:format:check",
+  "apps:server:format:check",
+]
+
+[tasks.lint]
+depends = [
+  "apps:client:lint",
+  "crates:core:lint",
+  "crates:gam:lint",
+  "apps:server:lint",
+  "docs:markdown-hyperlinks:lint",
+  "repo:cjk:lint",
+]
+
+[tasks."scripts:bundle:test"]
+run = "go -C scripts/bundle test ./..."
+
+[tasks."scripts:hooks:test"]
+run = "go -C scripts/hooks test ./..."
+
+[tasks.test]
+depends = [
+  "apps:client:test",
+  "crates:core:test",
+  "crates:gam:test",
+  "apps:server:test",
+  "scripts:bundle:test",
+  "scripts:hooks:test",
+]
+
+[tasks.audit]
+depends = [
+  "apps:client:audit",
+  "apps:server:audit",
+]

@@ -1,0 +1,20 @@
+# Spotify Web API Integration
+
+[🇺🇸 English](spotify-web-api.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](spotify-web-api.ko-KR.md)
+
+Rorotify uses `spotify.client_id` from `~/.config/rorotify/credentials.toml` and `spotify.session` from `~/.local/state/rorotify/credentials.toml`. If the stored session includes a `client_id`, that value takes precedence. On startup, if `~/.config/rorotify/credentials.toml` has invalid syntax, empty keys, or malformed values, the app displays the credentials setup form first, saves the input, and then proceeds to sign-in.
+
+- If no saved session exists, click **Sign in with Spotify** on the authentication screen to start browser-based PKCE authorization. A local callback server tries sequential loopback ports starting at `http://127.0.0.1:43821/callback` (falling back to an OS-assigned ephemeral loopback port if the range is busy), exchanges the authorization code for tokens, and automatically saves them to `~/.local/state/rorotify/credentials.toml`. Because Spotify PKCE accepts dynamic loopback ports, any registered `http://127.0.0.1:<port>/callback` URI in the Spotify Developer Dashboard works.
+- Authentication uses `access_token`, `refresh_token`, and `expiry`, refreshing the token when it expires or is rejected.
+- Refreshed sessions are saved atomically to the credentials state file while preserving other entries.
+- Token refreshes across library and playback worker threads are serialized, and sessions refreshed by another thread are reused.
+- Saved albums, playlists, detail track lists, and album/playlist/track search results are fetched page by page. See [Library](../library/_index.md).
+- The client queries the current playback state and available devices, and sends play/pause, seek, volume, and device transfer requests. It does not read or modify the Spotify queue. It also fetches the user's display name from their profile to show in the sidebar.
+- Network requests run on dedicated worker threads and honor rate-limit retry delays.
+
+## Authorization Scopes
+
+During [Spotify PKCE authorization](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow), Rorotify requests the [scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes) required for its features. The `scope` parameter is space-delimited.
+
+- Reading playback state and devices requires `user-read-playback-state`; [playback control](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback) requires `user-modify-playback-state` and Spotify Premium.
+- Reading saved albums requires `user-library-read`, and reading private playlists requires `playlist-read-private`. Add `playlist-read-collaborative` to read collaborative playlists as well.

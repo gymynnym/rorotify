@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Rorotify</string>
+    <key>CFBundleExecutable</key>
+    <string>rorotify</string>
+    <key>CFBundleIconFile</key>
+    <string>rorotify</string>
+    <key>CFBundleIconName</key>
+    <string>rorotify</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.gymynnym.rorotify</string>
+    <key>CFBundleName</key>
+    <string>Rorotify</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>{{VERSION}}</string>
+    <key>CFBundleVersion</key>
+    <string>{{VERSION}}</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>Gam Invite</string>
+            <key>CFBundleURLSchemes</key>
+            <array><string>rorotify</string></array>
+        </dict>
+    </array>
+</dict>
+</plist>

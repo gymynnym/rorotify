@@ -1,0 +1,52 @@
+name: Set up rorotify
+description: Install the locked toolchain and restore build caches
+inputs:
+  task:
+    description: CI task or release target
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      with:
+        install: ${{ runner.os != 'Windows' }}
+        cache: ${{ github.ref_type != 'tag' }}
+        cache_key_prefix: mise-${{ hashFiles('mise.lock') }}
+
+    - name: Install locked tools with Git Bash on Windows
+      if: runner.os == 'Windows'
+      shell: bash
+      run: mise install --locked
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      if: github.ref_type != 'tag' && inputs.task != 'format:check'
+      with:
+        key: ${{ inputs.task }}
+        cache-targets: ${{ inputs.task != 'audit' }}
+
+    - name: Locate Go caches
+      if: github.ref_type != 'tag' && inputs.task != 'format:check'
+      id: go
+      shell: bash
+      run: |
+        echo "modules=$(mise exec -- go env GOMODCACHE | tr -d '\r')" >> "$GITHUB_OUTPUT"
+        echo "build=$(mise exec -- go env GOCACHE | tr -d '\r')" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: github.ref_type != 'tag' && inputs.task != 'format:check'
+      with:
+        path: |
+          ${{ steps.go.outputs.modules }}
+          ${{ steps.go.outputs.build }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.task }}-${{ hashFiles('mise.lock', '**/go.mod', '**/go.sum') }}
+
+    - name: Install Linux GPUI dependencies
+      if: runner.os == 'Linux' && (inputs.task == 'lint' || inputs.task == 'test' || startsWith(inputs.task, 'client-'))
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          pkg-config libfontconfig1-dev libfreetype-dev libwayland-dev \
+          libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-render0-dev \
+          libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev libzstd-dev

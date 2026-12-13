@@ -1,0 +1,14 @@
+title = "rorotify secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public libcrux dependency name in the Cargo lockfile"
+condition = "AND"
+paths = ['''(^|/)Cargo\.lock$''']
+regexTarget = "secret"
+regexes = ['''^libcrux-sha3$''']

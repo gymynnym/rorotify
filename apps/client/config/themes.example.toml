@@ -1,0 +1,519 @@
+[catppuccin-latte.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#eff1f5"
+fg_color = "#4c4f69"
+sidebar_color = "#e6e9ef"
+popover_color = "#eff1f5"
+border_color = "#ccd0da"
+muted_color = "#dce0e8"
+muted_fg_color = "#6c6f85"
+primary_color = "#1e66f5"
+primary_fg_color = "#eff1f5"
+secondary_color = "#dce0e8"
+secondary_fg_color = "#4c4f69"
+accent_color = "#ccd0da"
+accent_fg_color = "#4c4f69"
+danger_color = "#d20f39"
+ring_color = "#7287fd"
+
+[catppuccin-frappe.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#303446"
+fg_color = "#c6d0f5"
+sidebar_color = "#292c3c"
+popover_color = "#303446"
+border_color = "#414559"
+muted_color = "#414559"
+muted_fg_color = "#a5adce"
+primary_color = "#8caaee"
+primary_fg_color = "#232634"
+secondary_color = "#414559"
+secondary_fg_color = "#c6d0f5"
+accent_color = "#51576d"
+accent_fg_color = "#c6d0f5"
+danger_color = "#e78284"
+ring_color = "#babbf1"
+
+[catppuccin-macchiato.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#24273a"
+fg_color = "#cad3f5"
+sidebar_color = "#1e2030"
+popover_color = "#24273a"
+border_color = "#363a4f"
+muted_color = "#363a4f"
+muted_fg_color = "#a5adcb"
+primary_color = "#8aadf4"
+primary_fg_color = "#181926"
+secondary_color = "#363a4f"
+secondary_fg_color = "#cad3f5"
+accent_color = "#494d64"
+accent_fg_color = "#cad3f5"
+danger_color = "#ed8796"
+ring_color = "#b7bdf8"
+
+[catppuccin-mocha.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#1e1e2e"
+fg_color = "#cdd6f4"
+sidebar_color = "#181825"
+popover_color = "#1e1e2e"
+border_color = "#313244"
+muted_color = "#313244"
+muted_fg_color = "#a6adc8"
+primary_color = "#89b4fa"
+primary_fg_color = "#11111b"
+secondary_color = "#313244"
+secondary_fg_color = "#cdd6f4"
+accent_color = "#45475a"
+accent_fg_color = "#cdd6f4"
+danger_color = "#f38ba8"
+ring_color = "#b4befe"
+
+[tokyo-night.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#e1e2e7"
+fg_color = "#3760bf"
+sidebar_color = "#d5d6db"
+popover_color = "#e1e2e7"
+border_color = "#c4c8da"
+muted_color = "#d0d5e3"
+muted_fg_color = "#6172b0"
+primary_color = "#2e7de9"
+primary_fg_color = "#e1e2e7"
+secondary_color = "#d0d5e3"
+secondary_fg_color = "#3760bf"
+accent_color = "#c4c8da"
+accent_fg_color = "#3760bf"
+danger_color = "#f52a65"
+ring_color = "#2e7de9"
+
+[tokyo-night.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#1a1b26"
+fg_color = "#c0caf5"
+sidebar_color = "#16161e"
+popover_color = "#1a1b26"
+border_color = "#292e42"
+muted_color = "#24283b"
+muted_fg_color = "#565f89"
+primary_color = "#7aa2f7"
+primary_fg_color = "#15161e"
+secondary_color = "#24283b"
+secondary_fg_color = "#c0caf5"
+accent_color = "#292e42"
+accent_fg_color = "#c0caf5"
+danger_color = "#f7768e"
+ring_color = "#7aa2f7"
+
+[tokyo-night-storm.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#24283b"
+fg_color = "#c0caf5"
+sidebar_color = "#1f2335"
+popover_color = "#24283b"
+border_color = "#292e42"
+muted_color = "#292e42"
+muted_fg_color = "#565f89"
+primary_color = "#7aa2f7"
+primary_fg_color = "#1d202f"
+secondary_color = "#292e42"
+secondary_fg_color = "#c0caf5"
+accent_color = "#3b4261"
+accent_fg_color = "#c0caf5"
+danger_color = "#f7768e"
+ring_color = "#7aa2f7"
+
+[gruvbox.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#fbf1c7"
+fg_color = "#3c3836"
+sidebar_color = "#f2e5bc"
+popover_color = "#fbf1c7"
+border_color = "#d5c4a1"
+muted_color = "#ebdbb2"
+muted_fg_color = "#665c54"
+primary_color = "#d65d0e"
+primary_fg_color = "#fbf1c7"
+secondary_color = "#ebdbb2"
+secondary_fg_color = "#3c3836"
+accent_color = "#d5c4a1"
+accent_fg_color = "#3c3836"
+danger_color = "#cc241d"
+ring_color = "#d65d0e"
+
+[gruvbox.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#282828"
+fg_color = "#ebdbb2"
+sidebar_color = "#1d2021"
+popover_color = "#282828"
+border_color = "#3c3836"
+muted_color = "#3c3836"
+muted_fg_color = "#a89984"
+primary_color = "#fe8019"
+primary_fg_color = "#1d2021"
+secondary_color = "#3c3836"
+secondary_fg_color = "#ebdbb2"
+accent_color = "#504945"
+accent_fg_color = "#ebdbb2"
+danger_color = "#fb4934"
+ring_color = "#fe8019"
+
+[nord.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#eceff4"
+fg_color = "#2e3440"
+sidebar_color = "#e5e9f0"
+popover_color = "#eceff4"
+border_color = "#d8dee9"
+muted_color = "#e5e9f0"
+muted_fg_color = "#4c566a"
+primary_color = "#5e81ac"
+primary_fg_color = "#eceff4"
+secondary_color = "#d8dee9"
+secondary_fg_color = "#2e3440"
+accent_color = "#d8dee9"
+accent_fg_color = "#2e3440"
+danger_color = "#bf616a"
+ring_color = "#5e81ac"
+
+[nord.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#2e3440"
+fg_color = "#eceff4"
+sidebar_color = "#242933"
+popover_color = "#2e3440"
+border_color = "#3b4252"
+muted_color = "#3b4252"
+muted_fg_color = "#d8dee9"
+primary_color = "#88c0d0"
+primary_fg_color = "#2e3440"
+secondary_color = "#3b4252"
+secondary_fg_color = "#eceff4"
+accent_color = "#434c5e"
+accent_fg_color = "#eceff4"
+danger_color = "#bf616a"
+ring_color = "#88c0d0"
+
+[rose-pine.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#faf4ed"
+fg_color = "#575279"
+sidebar_color = "#fffaf3"
+popover_color = "#f2e9e1"
+border_color = "#dfdad9"
+muted_color = "#f2e9e1"
+muted_fg_color = "#797593"
+primary_color = "#d7827e"
+primary_fg_color = "#faf4ed"
+secondary_color = "#f2e9e1"
+secondary_fg_color = "#575279"
+accent_color = "#dfdad9"
+accent_fg_color = "#575279"
+danger_color = "#b4637a"
+ring_color = "#907aa9"
+
+[rose-pine.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#191724"
+fg_color = "#e0def4"
+sidebar_color = "#1f1d2e"
+popover_color = "#26233a"
+border_color = "#403d52"
+muted_color = "#26233a"
+muted_fg_color = "#908caa"
+primary_color = "#ebbcba"
+primary_fg_color = "#191724"
+secondary_color = "#26233a"
+secondary_fg_color = "#e0def4"
+accent_color = "#403d52"
+accent_fg_color = "#e0def4"
+danger_color = "#eb6f92"
+ring_color = "#c4a7e7"
+
+[rose-pine-moon.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#232136"
+fg_color = "#e0def4"
+sidebar_color = "#2a273f"
+popover_color = "#393552"
+border_color = "#44415a"
+muted_color = "#393552"
+muted_fg_color = "#908caa"
+primary_color = "#ea9a97"
+primary_fg_color = "#232136"
+secondary_color = "#393552"
+secondary_fg_color = "#e0def4"
+accent_color = "#44415a"
+accent_fg_color = "#e0def4"
+danger_color = "#eb6f92"
+ring_color = "#c4a7e7"
+
+[dracula.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#282a36"
+fg_color = "#f8f8f2"
+sidebar_color = "#21222c"
+popover_color = "#282a36"
+border_color = "#44475a"
+muted_color = "#44475a"
+muted_fg_color = "#6272a4"
+primary_color = "#bd93f9"
+primary_fg_color = "#282a36"
+secondary_color = "#44475a"
+secondary_fg_color = "#f8f8f2"
+accent_color = "#44475a"
+accent_fg_color = "#f8f8f2"
+danger_color = "#ff5555"
+ring_color = "#bd93f9"
+
+[one-dark.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#fafafa"
+fg_color = "#383a42"
+sidebar_color = "#f0f0f1"
+popover_color = "#fafafa"
+border_color = "#dbdbdc"
+muted_color = "#e5e5e6"
+muted_fg_color = "#696c77"
+primary_color = "#4078f2"
+primary_fg_color = "#fafafa"
+secondary_color = "#e5e5e6"
+secondary_fg_color = "#383a42"
+accent_color = "#dbdbdc"
+accent_fg_color = "#383a42"
+danger_color = "#e45649"
+ring_color = "#4078f2"
+
+[one-dark.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#282c34"
+fg_color = "#abb2bf"
+sidebar_color = "#21252b"
+popover_color = "#282c34"
+border_color = "#3e4451"
+muted_color = "#353b45"
+muted_fg_color = "#7f848e"
+primary_color = "#61afef"
+primary_fg_color = "#21252b"
+secondary_color = "#353b45"
+secondary_fg_color = "#abb2bf"
+accent_color = "#3e4451"
+accent_fg_color = "#abb2bf"
+danger_color = "#e06c75"
+ring_color = "#61afef"
+
+[solarized.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#fdf6e3"
+fg_color = "#657b83"
+sidebar_color = "#eee8d5"
+popover_color = "#fdf6e3"
+border_color = "#d3cbb7"
+muted_color = "#eee8d5"
+muted_fg_color = "#93a1a1"
+primary_color = "#268bd2"
+primary_fg_color = "#fdf6e3"
+secondary_color = "#eee8d5"
+secondary_fg_color = "#657b83"
+accent_color = "#d3cbb7"
+accent_fg_color = "#586e75"
+danger_color = "#dc322f"
+ring_color = "#268bd2"
+
+[solarized.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#002b36"
+fg_color = "#839496"
+sidebar_color = "#073642"
+popover_color = "#002b36"
+border_color = "#1c4a56"
+muted_color = "#073642"
+muted_fg_color = "#586e75"
+primary_color = "#268bd2"
+primary_fg_color = "#002b36"
+secondary_color = "#073642"
+secondary_fg_color = "#93a1a1"
+accent_color = "#1c4a56"
+accent_fg_color = "#93a1a1"
+danger_color = "#dc322f"
+ring_color = "#268bd2"
+
+[kanagawa.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#f2ecbc"
+fg_color = "#545464"
+sidebar_color = "#e7dba0"
+popover_color = "#f2ecbc"
+border_color = "#d5cea3"
+muted_color = "#e5ddb0"
+muted_fg_color = "#716e61"
+primary_color = "#4d699b"
+primary_fg_color = "#f2ecbc"
+secondary_color = "#e5ddb0"
+secondary_fg_color = "#545464"
+accent_color = "#d5cea3"
+accent_fg_color = "#545464"
+danger_color = "#c84053"
+ring_color = "#4d699b"
+
+[kanagawa.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#1f1f28"
+fg_color = "#dcd7ba"
+sidebar_color = "#16161d"
+popover_color = "#1f1f28"
+border_color = "#2a2a37"
+muted_color = "#2a2a37"
+muted_fg_color = "#727169"
+primary_color = "#7e9cd8"
+primary_fg_color = "#16161d"
+secondary_color = "#2a2a37"
+secondary_fg_color = "#dcd7ba"
+accent_color = "#363646"
+accent_fg_color = "#dcd7ba"
+danger_color = "#c34043"
+ring_color = "#7e9cd8"
+
+[kanagawa-dragon.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#181616"
+fg_color = "#c5c9c5"
+sidebar_color = "#0d0c0c"
+popover_color = "#181616"
+border_color = "#282727"
+muted_color = "#282727"
+muted_fg_color = "#a6a69c"
+primary_color = "#8ba4b0"
+primary_fg_color = "#0d0c0c"
+secondary_color = "#282727"
+secondary_fg_color = "#c5c9c5"
+accent_color = "#393836"
+accent_fg_color = "#c5c9c5"
+danger_color = "#c4746e"
+ring_color = "#8ba4b0"
+
+[everforest.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#fdf6e3"
+fg_color = "#5c6a72"
+sidebar_color = "#efebd4"
+popover_color = "#fdf6e3"
+border_color = "#e6e2cc"
+muted_color = "#f4f0d9"
+muted_fg_color = "#829181"
+primary_color = "#8da101"
+primary_fg_color = "#fdf6e3"
+secondary_color = "#f4f0d9"
+secondary_fg_color = "#5c6a72"
+accent_color = "#e6e2cc"
+accent_fg_color = "#5c6a72"
+danger_color = "#f85552"
+ring_color = "#8da101"
+
+[everforest.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#2d353b"
+fg_color = "#d3c6aa"
+sidebar_color = "#232a2e"
+popover_color = "#2d353b"
+border_color = "#3d484d"
+muted_color = "#343f44"
+muted_fg_color = "#859289"
+primary_color = "#a7c080"
+primary_fg_color = "#232a2e"
+secondary_color = "#343f44"
+secondary_fg_color = "#d3c6aa"
+accent_color = "#475258"
+accent_fg_color = "#d3c6aa"
+danger_color = "#e67e80"
+ring_color = "#a7c080"
+
+[github.light]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#ffffff"
+fg_color = "#1f2328"
+sidebar_color = "#f6f8fa"
+popover_color = "#ffffff"
+border_color = "#d0d7de"
+muted_color = "#f6f8fa"
+muted_fg_color = "#656d76"
+primary_color = "#0969da"
+primary_fg_color = "#ffffff"
+secondary_color = "#f6f8fa"
+secondary_fg_color = "#1f2328"
+accent_color = "#eaeef2"
+accent_fg_color = "#1f2328"
+danger_color = "#cf222e"
+ring_color = "#0969da"
+
+[github.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#0d1117"
+fg_color = "#e6edf3"
+sidebar_color = "#010409"
+popover_color = "#0d1117"
+border_color = "#30363d"
+muted_color = "#161b22"
+muted_fg_color = "#8b949e"
+primary_color = "#58a6ff"
+primary_fg_color = "#0d1117"
+secondary_color = "#21262d"
+secondary_fg_color = "#e6edf3"
+accent_color = "#30363d"
+accent_fg_color = "#e6edf3"
+danger_color = "#f85149"
+ring_color = "#58a6ff"

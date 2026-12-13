@@ -1,0 +1,213 @@
+use super::{PlaybackRuntime, TrackSession};
+use crate::integration::{
+    playback::{PlaybackCommand, PlaybackEvent},
+    soloist::{Soloist, update_local_state},
+};
+use anyhow::{Context, Result, ensure};
+use rorotify_core::{Device, PlaybackState, Track};
+use rust_i18n::t;
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
+
+impl PlaybackRuntime<'_> {
+    pub(super) fn reconnect(&mut self) {
+        if self.single_track_mode || self.local.is_some() || Instant::now() < self.reconnect_at {
+            return;
+        }
+        self.reconnect_at = Instant::now() + Duration::from_secs(15);
+        if let Some(key) = &self.api.credentials.soloist_key {
+            match Soloist::start(key, self.audio_quality()) {
+                Ok(local) => self.local = Some(local),
+                Err(error) => self.emit(PlaybackEvent::Status(error.to_string())),
+            }
+        }
+    }
+
+    pub(super) fn require_local_session(&mut self) -> Result<()> {
+        let key = self
+            .api
+            .credentials
+            .soloist_key
+            .as_deref()
+            .with_context(|| t!("integration.runtime.api_key_required"))?;
+        if self.local.is_none() && !self.paired {
+            self.single_track_mode = false;
+            self.local = Some(Soloist::start(key, self.audio_quality())?);
+        }
+        if let Some(local) = &self.local {
+            ensure!(
+                local.owned(),
+                "{}",
+                t!("integration.runtime.other_process_connected")
+            );
+            ensure!(local.paired, "{}", t!("playback.status.select_device_hint"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn start_track(&mut self, session_id: u64, track: &Track) -> Result<()> {
+        ensure!(
+            track.uri.starts_with("spotify:track:") || track.uri.starts_with("spotify:episode:"),
+            "{}",
+            t!("integration.runtime.playable_only")
+        );
+        let key = self
+            .api
+            .credentials
+            .soloist_key
+            .as_ref()
+            .with_context(|| t!("integration.runtime.api_key_required"))?;
+        self.session = None;
+        self.local.take();
+        self.emit_soloist(false);
+        self.local = Some(
+            match Soloist::start_track(key, &track.uri, self.audio_quality()) {
+                Ok(local) => local,
+                Err(error) => {
+                    self.single_track_mode = false;
+                    self.paired = false;
+                    self.reconnect_at = Instant::now();
+                    self.emit_soloist(false);
+                    return Err(error);
+                }
+            },
+        );
+        self.single_track_mode = true;
+        self.remote_polling = false;
+        self.paired = true;
+        self.session = Some(TrackSession {
+            instance: session_id,
+            track: track.clone(),
+            last: None,
+        });
+        self.state = PlaybackState {
+            track: Some(track.clone()),
+            device: Some(local_device(true, false)),
+            ..Default::default()
+        };
+        self.emit(PlaybackEvent::State(self.state.clone()));
+
+        Ok(())
+    }
+
+    pub(super) fn stop_track(&mut self) {
+        if self.local.as_ref().is_some_and(Soloist::single_track) {
+            self.local.take();
+        }
+        self.session = None;
+        self.state.track = None;
+        self.state.position_ms = 0;
+        self.state.observed_at = Instant::now();
+        self.state.playing = false;
+        self.state.device = Some(local_device(false, false));
+        self.emit(PlaybackEvent::State(self.state.clone()));
+        self.emit_soloist(false);
+    }
+
+    pub(super) fn connect_local_device(&mut self) -> Result<()> {
+        let key = self
+            .api
+            .credentials
+            .soloist_key
+            .as_ref()
+            .with_context(|| t!("integration.runtime.api_key_required"))?;
+        self.local = Some(Soloist::start(key, self.audio_quality())?);
+        self.single_track_mode = false;
+        self.remote_polling = false;
+
+        Ok(())
+    }
+
+    pub(super) fn read_local(&mut self) {
+        let Some(local) = &mut self.local else {
+            thread::park_timeout(Duration::from_millis(120));
+            return;
+        };
+        match local.read() {
+            Ok(Some(value)) => {
+                let kind = value["type"].as_str().unwrap_or("");
+                if matches!(kind, "auth_state" | "device_changed") {
+                    if let Some(paired) = value["logged_in"].as_bool() {
+                        local.paired = paired;
+                        self.paired = paired;
+                    }
+                    if let Some(active) = value["is_active"].as_bool() {
+                        let was_active = local.active;
+                        local.active = active;
+                        if active {
+                            self.remote_polling = false;
+                        } else if was_active && !local.single_track() {
+                            self.remote_polling = true;
+                        }
+                    }
+                    let paired = local.paired;
+                    let active = local.active || local.single_track();
+                    if paired {
+                        let _ = local.command(&PlaybackCommand::Refresh);
+                    }
+                    self.emit_soloist(active);
+                    self.devices_at = Instant::now();
+                    self.poll_at = Instant::now();
+                }
+                if kind == "error" {
+                    self.emit(PlaybackEvent::Error(
+                        t!("integration.runtime.playback_rejected").into_owned(),
+                    ));
+                }
+                let active = self
+                    .local
+                    .as_ref()
+                    .is_some_and(|local| local.paired && (local.active || local.single_track()));
+                if active && update_local_state(&mut self.state, &value) {
+                    if self.single_track_mode {
+                        self.state.device = Some(local_device(true, false));
+                    }
+                    if let Some(session) = &mut self.session {
+                        session.observe(&self.state);
+                    }
+                    self.emit(PlaybackEvent::State(self.state.clone()));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                if let Some(session) = self.session.take() {
+                    let success = self
+                        .local
+                        .as_mut()
+                        .and_then(|local| local.wait_for_exit().ok().flatten())
+                        .is_some_and(|status| status.success());
+                    let completed = session.completed(success);
+                    self.local.take();
+                    self.state = session.last.unwrap_or_else(|| PlaybackState {
+                        track: Some(session.track),
+                        ..Default::default()
+                    });
+                    self.state.position_ms = self.state.position();
+                    self.state.observed_at = Instant::now();
+                    self.state.playing = false;
+                    self.state.device = Some(local_device(false, false));
+                    self.emit(PlaybackEvent::State(self.state.clone()));
+                    self.emit(PlaybackEvent::TrackEnded {
+                        instance: session.instance,
+                        completed,
+                    });
+                } else {
+                    self.local.take();
+                    self.emit(PlaybackEvent::Status(error.to_string()));
+                }
+                self.emit_soloist(false);
+            }
+        }
+    }
+}
+
+pub(super) fn local_device(active: bool, restricted: bool) -> Device {
+    Device {
+        id: "@soloist".into(),
+        name: t!("integration.local_device_name").into_owned(),
+        active,
+        restricted,
+    }
+}

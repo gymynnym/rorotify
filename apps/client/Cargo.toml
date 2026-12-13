@@ -1,0 +1,47 @@
+[package]
+name = "rorotify"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+rorotify-core.workspace = true
+rorotify-gam = { path = "../../crates/gam" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+anyhow = "1"
+async-channel = "2"
+dirs = "6"
+notify = "9"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+rand = "0.9"
+rust-i18n.workspace = true
+sys-locale.workspace = true
+unicode-script = "0.5"
+unicode-segmentation = "1"
+toml = "0.8"
+toml_edit = "0.22"
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+url = "2"
+qrcode = { version = "0.14.1", default-features = false }
+base64 = "0.22"
+ed25519-dalek = { version = "3", default-features = false }
+semver = "1"
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+flate2 = "1.1"
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+skrifa = "0.44"

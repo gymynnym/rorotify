@@ -1,0 +1,26 @@
+lefthook: mise exec -- lefthook
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: repo-gitleaks-lint
+      run: mise run repo:gitleaks:lint
+    - name: repo-cjk-lint
+      run: mise run repo:cjk:lint
+    - name: docs-markdown-hyperlinks-lint
+      run: mise run docs:markdown-hyperlinks:lint
+    - name: format-check
+      run: mise run format:check
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: repo-branch-name-lint
+      use_stdin: true
+      run: mise run repo:branch-name:lint {1}
+    - name: lint
+      run: mise run lint
+    - name: test
+      run: mise run test
+    - name: audit
+      run: mise run audit

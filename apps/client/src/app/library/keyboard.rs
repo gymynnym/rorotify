@@ -1,0 +1,156 @@
+use super::{Library, LibraryTab, actions::QueueAction, layout::grid_dimensions};
+use crate::{
+    app::{
+        Client,
+        cursor::{Section, Target},
+    },
+    integration::catalog::{Item, Location},
+};
+use gpui::{Context, UniformListScrollHandle, Window};
+
+impl Library {
+    pub(in crate::app) fn row_count(&self, section: Section, columns: usize) -> usize {
+        if section == Section::Library {
+            usize::from(self.sidebar_has_liked_songs())
+                + self.shelves[self.sidebar_tab.index()].page.items.len()
+        } else {
+            (usize::from(self.main_has_liked_songs()) + self.page.items.len()).div_ceil(columns)
+        }
+    }
+
+    pub(in crate::app) fn pending_page(&self) -> bool {
+        self.loading.is_some() && self.requested_offset == 0 && self.filter_progress.is_none()
+    }
+
+    pub(in crate::app) fn search_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        use gpui::Focusable;
+        self.search_input.focus_handle(cx).is_focused(window)
+    }
+
+    pub(in crate::app) fn shelf_scroll(&self) -> &UniformListScrollHandle {
+        &self.shelves[self.sidebar_tab.index()].scroll
+    }
+
+    pub(in crate::app) fn main_scroll(&self) -> &UniformListScrollHandle {
+        &self.rows_scroll
+    }
+
+    pub(in crate::app) fn append_targets(
+        &self,
+        section: Section,
+        available: bool,
+        targets: &mut Vec<Target>,
+    ) {
+        match section {
+            Section::Library => {
+                targets.extend([Target::Explore, Target::Albums, Target::Playlists]);
+                let count = usize::from(self.sidebar_has_liked_songs())
+                    + self.shelves[self.sidebar_tab.index()].page.items.len();
+                targets.extend((0..count).map(Target::Saved));
+            }
+            Section::Main if !self.pending_page() => {
+                let offset = usize::from(self.main_has_liked_songs());
+                if offset == 1 {
+                    targets.push(Target::Item(0));
+                }
+                targets.extend(
+                    self.page
+                        .items
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, item)| {
+                            let enabled = match item {
+                                Item::Song(song) => {
+                                    !song.unavailable
+                                        && available
+                                        && self.collection_action.is_none()
+                                }
+                                Item::Collection(collection) => !collection.id.is_empty(),
+                            };
+                            enabled.then_some(Target::Item(index + offset))
+                        }),
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Client {
+    pub(in crate::app) fn columns(&self, window: &Window) -> usize {
+        if self.library.table_view || self.library.navigation.location.is_tracks() {
+            return 1;
+        }
+        grid_dimensions(window, self.sidebar_widths(window).total()).1
+    }
+
+    pub(in crate::app) fn library_target(
+        &mut self,
+        target: Target,
+        enqueue: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(target, Target::Item(_)) && self.library.pending_page() {
+            return;
+        }
+        let hit_liked = (matches!(target, Target::Saved(0))
+            && self.library.sidebar_has_liked_songs())
+            || (matches!(target, Target::Item(0)) && self.library.main_has_liked_songs());
+        if hit_liked {
+            if !enqueue {
+                self.navigate_library(Location::LikedSongs, window, cx);
+                self.cursor.remember(Target::Item(0));
+            } else if self.playback.queue_available() {
+                self.library_liked_songs(QueueAction::Enqueue, cx);
+            }
+            return;
+        }
+        let item = match target {
+            Target::Saved(index) => {
+                let offset = usize::from(self.library.sidebar_has_liked_songs());
+                index.checked_sub(offset).and_then(|i| {
+                    self.library.shelves[self.library.sidebar_tab.index()]
+                        .page
+                        .items
+                        .get(i)
+                        .cloned()
+                })
+            }
+            Target::Item(index) => {
+                let offset = usize::from(self.library.main_has_liked_songs());
+                index
+                    .checked_sub(offset)
+                    .and_then(|i| self.library.page.items.get(i).cloned())
+            }
+            _ => None,
+        };
+        let action = if enqueue {
+            QueueAction::Enqueue
+        } else {
+            QueueAction::Play
+        };
+        match item {
+            Some(Item::Collection(collection)) if !enqueue => {
+                self.navigate_library(Location::Detail(collection), window, cx);
+                self.cursor.remember(Target::Item(0));
+            }
+            Some(Item::Collection(collection)) if !collection.id.is_empty() => {
+                self.library_collection(collection, action, cx)
+            }
+            Some(Item::Song(song)) if self.playback.queue_available() => {
+                self.library_song(&song, action, cx)
+            }
+            _ => {}
+        }
+    }
+
+    pub(in crate::app) fn switch_shelf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (location, target) = match self.library.sidebar_tab {
+            LibraryTab::Albums => (Location::Playlists, Target::Playlists),
+            LibraryTab::Playlists => (Location::Albums, Target::Albums),
+        };
+        self.navigate_library(location, window, cx);
+        self.cursor.remember(target);
+    }
+}

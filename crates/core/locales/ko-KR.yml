@@ -1,0 +1,7 @@
+queue:
+  playable_uri_required: "재생할 수 있는 Spotify 곡 또는 에피소드 URI가 필요합니다."
+  id_generation_failed: "대기열 항목 ID를 생성할 수 없습니다."
+  no_playable_tracks: "재생할 수 있는 곡이 없습니다."
+  stored_items_mismatch: "저장된 대기열 항목이 일치하지 않습니다."
+  stored_cursor_invalid: "저장된 대기열의 재생 위치가 잘못되었습니다."
+  stored_items_invalid: "저장된 대기열 항목이 잘못되었습니다."

@@ -1,0 +1,88 @@
+# Configuration Files
+
+[🇺🇸 English](config-files.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](config-files.ko-KR.md)
+
+Client settings are stored in `~/.config/rorotify/config.toml`. You can override the file path with the `ROROTIFY_CONFIG` environment variable. See the [example configuration](../../../apps/client/config/config.example.toml) for the complete layout. `keybindings.toml` for [Cursor and Keybindings](keybindings.md) and `themes.toml` for custom themes (colors, corner radius, and shadows) are managed in the same directory.
+
+On startup, Rorotify creates only the missing files among `config.toml`, `themes.toml`, `keybindings.toml`, and `credentials.toml` in `~/.config/rorotify/` using the [default configuration examples](../../../apps/client/config/). If `~/.config/rorotify/credentials.toml` has invalid TOML syntax, if `spotify.client_id` is empty or does not match the 32-character hexadecimal format, or if a provided `soloist.api_key` does not match the valid key format, the app displays a credentials input form. Each input field is masked (`masked`) and pre-filled with any readable existing value, accompanied by links to the relevant dashboards and brief guidance. Saving preserves existing comments, updates the file atomically, and proceeds to Spotify sign-in. `queue.toml` and the login session `credentials.toml` under `~/.local/state/rorotify/` are created and managed automatically along with any required parent directories.
+
+## Live Reload
+
+The app watches `config.toml`, `themes.toml`, and `keybindings.toml`. When you save changes in an external editor, the updated settings are applied to the running app. Omitted keys fall back to their defaults. `credentials.toml` is excluded from file watching.
+
+Each of the three files is validated independently. If a file has invalid syntax or values, Rorotify keeps the last valid configuration for that file and displays an error. If a file is already invalid at startup, defaults are applied. Saving a fixed file reloads the valid configuration and clears the error notice.
+
+During auto-save, Rorotify updates only the keys it modified against the latest file on disk, preserving existing comments and unknown keys. If the same key is edited externally while an auto-save is pending, the external value takes precedence. Values currently being edited in the Settings dialog are preserved, and saving is aborted if the same key was changed differently on disk; reopening the Settings dialog lets you inspect the latest values from the file.
+
+Window coordinates `window.x` and `window.y` are used on the next window restoration. Changing the Gam server URL keeps the current group connection alive and uses the new address on the next connection.
+
+## Configuration Keys
+
+| Key | Behavior and Allowed Range |
+| --- | --- |
+| `window.zoom` | UI zoom factor. Defaults to `1.0`; accepts values from `1.0` to `2.0`. |
+| `window.restore_bounds` | Restore window size and position |
+| `window.width`, `window.height` | Window size: width `1080`–`16384`, height `600`–`16384` |
+| `window.x`, `window.y`, `window.maximized` | Position and maximized state saved when moving or resizing the window |
+| `appearance.locale` | UI language: `system` (default), `en-US`, `ko-KR`, `ja-JP`, or `zh-CN` |
+| `appearance.theme` | `system`, `light`, or `dark` |
+| `appearance.font_family` | When empty, [IBM Plex Sans is automatically selected for the active language](../design/_index.md#font-selection-and-multilingual-rendering). Specifying an installed or bundled font name prioritizes that font across the UI and track metadata. |
+| `appearance.font_size` | Font size, `8`–`24` |
+| `appearance.opacity` | Background opacity, `0`–`1` |
+| `appearance.background_blur` | Window background blur |
+| `appearance.animations` | App-wide animations. The default `true` respects the OS reduced-motion setting; `false` disables animations. |
+| `themes.light`, `themes.dark` | Light/dark theme preset names defined in `themes.toml`. When empty, the default theme is used. Legacy `[colorscheme]` is still accepted as an alias. |
+| `sidebars.library.collapsed`, `sidebars.queue.collapsed` | Collapsed state of each sidebar |
+| `sidebars.library.width`, `sidebars.queue.width` | Expanded sidebar width, `160`–`480` |
+| `library.home_destination` | Destination opened by the sidebar home button: `explore`, `albums` (default), `playlists`, or `liked_songs` |
+| `library.selected_tab` | `albums` or `playlists` |
+| `library.view_mode` | `grid` or `table` for library browsing and search views. Detail track lists always use list view. |
+| `playback.audio_quality` | [Local audio playback quality](../integration/soloist.md#audio-quality). Requests `lossless` when omitted. `default` restores Spotify's existing setting. Also supports `normal`, `high`, and `very_high`. |
+| `playback.progress_bar_size` | Width ratio of the progress bar area, `0`–`1` |
+| `playback.external_device_queue` | Whether to send the upcoming queue along with the current track when switching to or playing on an external device (default `true`). When `false`, only the current track is sent. |
+| `cache.artwork.enabled` | Whether the album artwork cache is enabled |
+| `cache.artwork.memory_size_mb` | Memory cache limit, positive integer in MB |
+| `cache.artwork.disk_size_mb` | Disk cache limit, positive integer in MB |
+| `gam.server_url` | `ws`/`wss` URL of the Gam control server |
+| `gam.profile.username` | Gam display name; uses your Spotify username when empty |
+| `gam.profile.avatar` | HTTPS image URL or PNG/JPEG data URI; uses an initial-letter avatar from your display name when empty |
+| `gam.permissions.*` | Default permissions granted to members when starting a new Gam group (`add`, `remove`, `reorder`, `shuffle`, `play`, `pause`, `skip`, `seek`, `repeat`; all default to `true`) |
+| `updates.check_on_startup` | Whether to check GitHub Releases for client updates on startup (default `true`). See [Automatic Updates](updates.md). |
+
+Adjust UI zoom from the Window/Appearance settings or with [keybindings](keybindings.md). Zoom changes made via keybindings apply immediately and auto-save, while preserving window dimensions and `appearance.font_size`. When higher zoom narrows the available space, Rorotify adjusts the displayed sidebar widths and grid column count, and displays the artist or owner beneath the title in list view.
+
+The Save button in the Settings dialog applies changes after the file is written successfully. Cancel and `Escape` discard edits. Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. Files are written via temporary file creation and atomic replacement, with Unix file permissions restricted to owner read/write.
+
+Static credentials (`soloist.api_key`, `spotify.client_id`) are managed in `~/.config/rorotify/credentials.toml`. The refreshed `spotify.session` is managed in `~/.local/state/rorotify/credentials.toml`, alongside the [playback queue](../playback/queue.md) (`queue.toml`) and [update check cache](updates.md) (`update.toml`) in the same state directory.
+
+## Themes (`themes.toml`)
+
+You can define multiple custom themes in `~/.config/rorotify/themes.toml` using `[<name>.light]` and `[<name>.dark]` sections. See the [themes example](../../../apps/client/config/themes.example.toml). Each section supports color fields (`*_color`), corner radius (`radius` and `radius_lg`, `0`–`32` px), and shadows (`shadow`, `true` or `false`).
+
+```toml
+[catppuccin-mocha.dark]
+radius = 6
+radius_lg = 8
+shadow = true
+bg_color = "#1e1e2e"
+fg_color = "#cdd6f4"
+primary_color = "#89b4fa"
+```
+
+Specify the light and dark theme names under `[themes]` in `config.toml`:
+
+```toml
+[themes]
+light = "catppuccin-latte"
+dark = "catppuccin-mocha"
+```
+
+Omitted properties follow the GPUI Kit defaults (`radius = 6`, `radius_lg = 8`, `shadow = true`). If `radius` is set without `radius_lg`, `radius_lg` derives automatically (`0` when `radius = 0`, otherwise `radius + 2`). Modifying colors, radii, or shadows in the active theme reflects immediately across both GPUI Kit components and app surfaces.
+
+## Artwork Cache
+
+Enable or disable the artwork cache and adjust its capacity limits in the `Performance` tab of the Settings dialog. Memory usage is estimated by summing the pixel sizes of images scaled up to 320 pixels on the long edge together with their downscaled mip levels. Prefetched images are also subject to the memory limit. Disk usage includes original images and metadata. Disk reads, integrity checks, decoding, and resizing run in parallel across multiple threads. Disabling the cache stops prefetching while preserving existing disk files without reusing them until re-enabled.
+
+The Clear cache button immediately clears the memory cache and deletes disk files regardless of whether settings are saved. Images currently needed on screen remain visible until they leave the screen, after which they are released. On-screen display images are allowed independently of the cache limit.
+
+On all operating systems, original JPEG/PNG files and JSON files containing expiration timestamps and validation metadata are stored under `~/.cache/rorotify/artwork/` relative to the user's home directory. Files are named using the full SHA-256 hash of the image URL and organized into subdirectories by the first two hex characters. Corrupted files are deleted and re-downloaded. When disk usage exceeds the limit, the least recently used entries are evicted first.

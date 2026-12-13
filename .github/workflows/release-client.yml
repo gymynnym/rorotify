@@ -1,0 +1,79 @@
+name: Release Client
+
+on:
+  push:
+    tags:
+      - "client-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bundle-client:
+    if: ${{ !github.event.deleted }}
+    name: Client bundle (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            label: macos-arm64
+            entry: rorotify.app/Contents/MacOS/rorotify
+          - os: ubuntu-latest
+            label: linux-x64
+            entry: rorotify
+          - os: windows-latest
+            label: windows-x64
+            entry: rorotify.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        with:
+          task: client-${{ matrix.label }}
+      - name: Build and package the client
+        shell: bash
+        run: mise exec -- go -C scripts/bundle run . --product client --profile release --archive --version "$GITHUB_REF_NAME"
+      - name: Verify flat client archive
+        shell: bash
+        env:
+          LABEL: ${{ matrix.label }}
+          ENTRY: ${{ matrix.entry }}
+        run: |
+          set -euo pipefail
+          archive="target/release/rorotify-$GITHUB_REF_NAME-$LABEL.zip"
+          out="$RUNNER_TEMP/verify-$LABEL"
+          rm -rf "$out"
+          mkdir -p "$out"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            ARCHIVE="$archive" OUT="$out" pwsh -NoProfile -Command 'Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath $env:OUT -Force'
+          else
+            unzip -q "$archive" -d "$out"
+          fi
+          test -f "$out/IBM-Plex-LICENSE.txt"
+          test -f "$out/$ENTRY"
+          if [[ "$RUNNER_OS" != "Windows" ]]; then
+            test -x "$out/$ENTRY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rorotify-${{ github.ref_name }}-${{ matrix.label }}
+          path: target/release/rorotify-${{ github.ref_name }}-${{ matrix.label }}.zip
+          if-no-files-found: error
+
+  publish:
+    needs: bundle-client
+    permissions:
+      contents: write # Allow the reusable workflow to publish this tag.
+    uses: $/.github/workflows/release-publish.yml
+    secrets:
+      ROROTIFY_UPDATE_SIGNING_KEY: ${{ secrets.ROROTIFY_UPDATE_SIGNING_KEY }}

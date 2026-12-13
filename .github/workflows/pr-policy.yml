@@ -1,0 +1,68 @@
+name: PR Policy
+
+on:
+  pull_request:
+    branches: [master, 'release/*']
+    types: [opened, edited, reopened, synchronize]
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  fast-forward-only:
+    if: github.event_name == 'pull_request'
+    name: Fast-forward linear history
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify fast-forward readiness and linear history
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          if ! git merge-base --is-ancestor "refs/remotes/origin/$BASE_REF" HEAD; then
+            echo "::error::Branch is not based on the latest $BASE_REF. Rebase onto origin/$BASE_REF so it can be merged with --ff-only."
+            exit 1
+          fi
+          merges="$(git rev-list --merges "refs/remotes/origin/$BASE_REF..HEAD")"
+          if [ -n "$merges" ]; then
+            echo "::error::Merge commits are not allowed. Rebase your branch to keep a linear history:"
+            printf '%s\n' "$merges"
+            exit 1
+          fi
+
+  approval-after-ci:
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      (github.event.pull_request.base.ref == 'master' || startsWith(github.event.pull_request.base.ref, 'release/'))
+    permissions:
+      pull-requests: write
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const { pull_request: pr, review } = context.payload
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: "ci.yml", event: "pull_request", head_sha: pr.head.sha,
+            })
+            const ci = data.workflow_runs.find(run => run.display_title === `CI / PR #${pr.number}`)
+            if (review.commit_id === pr.head.sha &&
+                ci?.conclusion === "success" &&
+                Date.parse(ci.updated_at) <= Date.parse(review.submitted_at)) return
+
+            const message = "Re-approve after CI passes on the latest commit."
+            core.setFailed(message)
+            await github.rest.pulls.dismissReview({
+              ...context.repo, pull_number: pr.number, review_id: review.id, message,
+            })

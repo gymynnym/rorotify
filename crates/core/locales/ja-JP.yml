@@ -1,0 +1,7 @@
+queue:
+  playable_uri_required: "再生可能なSpotifyトラックまたはエピソードURIが必要です。"
+  id_generation_failed: "キュー項目IDを生成できません。"
+  no_playable_tracks: "再生可能なトラックがありません。"
+  stored_items_mismatch: "保存されたキュー項目が一致しません。"
+  stored_cursor_invalid: "保存されたキューの再生位置が正しくありません。"
+  stored_items_invalid: "保存されたキュー項目が正しくありません。"

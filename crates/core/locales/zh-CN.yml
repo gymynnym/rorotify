@@ -1,0 +1,7 @@
+queue:
+  playable_uri_required: "需要可播放的 Spotify 曲目或播客 URI。"
+  id_generation_failed: "无法生成队列项目 ID。"
+  no_playable_tracks: "没有可播放的曲目。"
+  stored_items_mismatch: "已保存的队列项目不匹配。"
+  stored_cursor_invalid: "已保存的队列播放位置无效。"
+  stored_items_invalid: "已保存的队列项目无效。"

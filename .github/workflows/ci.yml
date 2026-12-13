@@ -1,0 +1,40 @@
+name: CI
+run-name: "CI / PR #${{ github.event.number }}"
+
+on:
+  pull_request:
+    branches: [master, 'release/*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pr-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [audit, 'format:check', lint, test]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: ${{ matrix.task == 'lint' && '0' || '1' }}
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+        id: setup
+        with:
+          task: ${{ matrix.task }}
+      - run: mise run ${{ matrix.task }}
+        env:
+          CARGO_TERM_COLOR: always
+      - name: Scan PR commits for secrets
+        if: "!cancelled() && matrix.task == 'lint' && steps.setup.outcome == 'success'"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: mise exec -- gitleaks git --log-opts="$BASE_SHA..HEAD" --config .gitleaks.toml --redact --no-banner

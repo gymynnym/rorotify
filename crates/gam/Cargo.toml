@@ -1,0 +1,30 @@
+[package]
+name = "rorotify-gam"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+rorotify-core.workspace = true
+async-channel = "2"
+async-trait = "0.1"
+base64 = "0.22"
+bytes = "1"
+futures-util = { version = "0.3", features = ["sink"] }
+libcrux-ml-dsa = "0.0.12"
+openmls = { git = "https://github.com/openmls/openmls.git", rev = "10d7942e0a03f3e014274f0bba79b047b152941f", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = { git = "https://github.com/openmls/openmls.git", rev = "10d7942e0a03f3e014274f0bba79b047b152941f", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_libcrux_crypto = { git = "https://github.com/openmls/openmls.git", rev = "10d7942e0a03f3e014274f0bba79b047b152941f", features = ["draft-ietf-mls-pq-ciphersuites"] }
+rand = "0.9"
+rust-i18n.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tls_codec = "0.5"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "macros"] }
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
+url = "2"
+webrtc = "=0.21.3"
+zeroize = { version = "1", features = ["derive"] }

@@ -1,0 +1,68 @@
+name: Publish Release
+
+on:
+  workflow_call:
+    secrets:
+      ROROTIFY_UPDATE_SIGNING_KEY:
+        required: true
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    permissions:
+      contents: write # Create the release and upload its assets.
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-${{ github.workflow }}
+      queue: max
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: scripts/bundle/go.mod
+          cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: rorotify-${{ github.ref_name }}-*
+          path: artifacts
+          merge-multiple: true
+      - name: Generate checksums
+        working-directory: artifacts
+        run: sha256sum "rorotify-$GITHUB_REF_NAME-"* > SHA256SUMS.txt
+      - name: Sign checksums
+        env:
+          ROROTIFY_UPDATE_SIGNING_KEY: ${{ secrets.ROROTIFY_UPDATE_SIGNING_KEY }}
+        run: |
+          go -C scripts/bundle run ./cmd/sign \
+            --input "$GITHUB_WORKSPACE/artifacts/SHA256SUMS.txt" \
+            --output "$GITHUB_WORKSPACE/artifacts/SHA256SUMS.txt.sig" \
+            --verify-pub "$GITHUB_WORKSPACE/apps/client/config/update-public-key.txt"
+      - name: Prepare release notes and metadata
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name' |
+            go -C scripts/bundle run ./cmd/notes "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+      - name: Publish existing bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.release.outputs.title }}
+          LATEST: ${{ steps.release.outputs.latest }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md" \
+              --latest="$LATEST" --prerelease="$PRERELEASE"
+          fi

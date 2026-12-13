@@ -1,0 +1,63 @@
+[window]
+zoom = 1.0
+restore_bounds = true
+width = 1280
+height = 800
+maximized = false
+
+[appearance]
+locale = "system"
+theme = "dark"
+font_family = ""
+font_size = 14
+opacity = 1.0
+background_blur = false
+animations = true
+
+[themes]
+light = ""
+dark = ""
+
+[sidebars.library]
+collapsed = false
+width = 228
+
+[sidebars.queue]
+collapsed = false
+width = 280
+
+[library]
+home_destination = "albums"
+selected_tab = "albums"
+view_mode = "grid"
+
+[playback]
+audio_quality = "lossless"
+progress_bar_size = 1.0
+external_device_queue = true
+
+[cache.artwork]
+enabled = true
+memory_size_mb = 128
+disk_size_mb = 2048
+
+[gam]
+server_url = "wss://rorotify.akuk.in/v1/connect"
+
+[gam.profile]
+username = ""
+avatar = ""
+
+[gam.permissions]
+add = true
+remove = true
+reorder = true
+shuffle = true
+play = true
+pause = true
+skip = true
+seek = true
+repeat = true
+
+[updates]
+check_on_startup = true
