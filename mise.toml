@@ -5,7 +5,7 @@ go = "1.27.5"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 golangci-lint = "2.16.0"
 lefthook = "2.3.2"
-rust = "1.100.1"
+rust = { version = "1.100.1", profile = "minimal", components = "rustfmt,clippy" }
 
 [tasks."apps:client:build"]
 run = "cargo build -p rorotify"

@@ -89,6 +89,14 @@ fn select_cache_index(state: &Path, quality: AudioQuality) -> io::Result<()> {
     Ok(())
 }
 
+struct FileLock(fs::File);
+
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub(super) fn apply(state: &Path, quality: AudioQuality) -> io::Result<()> {
     let settings = state.join("settings");
     reject_link(&settings)?;
@@ -118,6 +126,7 @@ pub(super) fn apply(state: &Path, quality: AudioQuality) -> io::Result<()> {
         .truncate(false)
         .open(lock_path)?;
     lock.try_lock()?;
+    let _lock = FileLock(lock);
     select_cache_index(state, quality)?;
     fs::create_dir_all(&settings)?;
     for directory in directories {

@@ -12,7 +12,7 @@ runs:
       with:
         install: ${{ runner.os != 'Windows' }}
         cache: ${{ github.ref_type != 'tag' }}
-        cache_key_prefix: mise-${{ hashFiles('mise.lock') }}
+        cache_key_prefix: mise-${{ hashFiles('mise.toml', 'mise.lock') }}
 
     - name: Install locked tools with Git Bash on Windows
       if: runner.os == 'Windows'
