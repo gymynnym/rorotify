@@ -53,7 +53,6 @@ artwork:
   usage: "Memory %{memory} MB / Disk %{disk} MB%{status}"
 
 gam:
-  invite_title: "Gam Invite"
   join_title: "Join Gam"
   participants_title: "Gam Participants & Permissions"
   profile_title: "Edit Gam Profile"
@@ -61,12 +60,14 @@ gam:
   paste: "Paste"
   join: "Join"
   copy_invite_url: "Copy Invite URL"
-  invite_warning: "Anyone with the invite URL can join Gam."
+  copy_invite_qr: "Copy invite QR image"
+  click_to_copy_qr: "Click to copy QR"
+  qr_copied: "QR image copied"
   menu:
     edit_profile: "Edit Gam Profile"
     start: "Start Gam"
     join_by_url: "Join by Invite URL"
-    invite: "Invite"
+    copied: "Copied"
     participants: "Participants & Permissions"
     reconnect_playback: "Reconnect My Playback"
     leave: "Leave Gam"

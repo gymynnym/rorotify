@@ -1,9 +1,21 @@
 use super::Gam;
 use crate::app::Client;
-use gpui::{App, AppContext, Context, Image, ImageFormat};
-use gpui_kit::component::avatar::Avatar;
-use rust_i18n::t;
+use gpui::{AnyElement, App, AppContext, Context, Div, Image, ImageFormat, div, prelude::*, px};
+use gpui_kit::component::{ActiveTheme, Sizable, ThemeStyled, avatar::Avatar, spinner::Spinner};
+use rorotify_gam::state::Profile;
 use std::sync::Arc;
+
+fn avatar_for_profile(
+    profile: Option<&Profile>,
+    cached: impl FnOnce(&str) -> Option<Arc<Image>>,
+) -> Option<Avatar> {
+    let profile = profile?;
+    let avatar = Avatar::new().name(profile.username.clone());
+    Some(match profile.avatar.as_deref().and_then(cached) {
+        Some(image) => avatar.src(image),
+        None => avatar,
+    })
+}
 
 impl Gam {
     pub(in crate::app) fn cached_avatar(&self, url: &str) -> Option<Arc<Image>> {
@@ -14,19 +26,29 @@ impl Gam {
         }
         self.avatars.get(url).cloned()
     }
-    pub(super) fn avatar(&self, id: &str) -> Avatar {
-        let profile = self.state.profiles.get(id);
-        let avatar = Avatar::new().name(
-            profile
-                .map(|profile| profile.username.clone())
-                .unwrap_or_else(|| t!("common.connecting").into_owned()),
-        );
-        match profile
-            .and_then(|profile| profile.avatar.as_ref())
-            .and_then(|url| self.cached_avatar(url))
-        {
-            Some(image) => avatar.src(image),
-            None => avatar,
+    pub(super) fn avatar(&self, id: &str) -> Option<Avatar> {
+        avatar_for_profile(self.state.profiles.get(id), |url| self.cached_avatar(url))
+    }
+
+    pub(super) fn connecting_avatar(cx: &App) -> Div {
+        let colors = cx.theme();
+        div()
+            .size(px(24.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full_style(cx)
+            .bg(colors.secondary)
+            .border_1()
+            .border_color(colors.border)
+            .child(Spinner::new().xsmall().color(colors.muted_foreground))
+    }
+
+    pub(super) fn peer_avatar(&self, id: &str, cx: &App) -> AnyElement {
+        match self.avatar(id) {
+            Some(avatar) => avatar.small().flex_shrink_0().into_any_element(),
+            None => Self::connecting_avatar(cx).into_any_element(),
         }
     }
     pub(super) fn clear_avatars(&mut self, cx: &mut App) {
@@ -112,5 +134,22 @@ impl Client {
             });
             self.gam.avatar_tasks.push(task);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn returns_no_initials_avatar_while_peer_profile_is_connecting() {
+        assert!(avatar_for_profile(None, |_| None).is_none());
+
+        let profile = Profile {
+            id: "peer-1".into(),
+            username: "Alice".into(),
+            avatar: None,
+        };
+        assert!(avatar_for_profile(Some(&profile), |_| None).is_some());
     }
 }

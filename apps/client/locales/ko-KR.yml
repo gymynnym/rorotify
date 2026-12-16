@@ -53,7 +53,6 @@ artwork:
   usage: "메모리 %{memory} MB / 디스크 %{disk} MB%{status}"
 
 gam:
-  invite_title: "Gam 초대"
   join_title: "Gam 참여"
   participants_title: "Gam 참가자와 권한"
   profile_title: "Gam 프로필 편집"
@@ -61,12 +60,14 @@ gam:
   paste: "붙여넣기"
   join: "참여"
   copy_invite_url: "초대 URL 복사"
-  invite_warning: "초대 URL을 아는 사람은 Gam에 참여할 수 있습니다."
+  copy_invite_qr: "초대 QR 이미지 복사"
+  click_to_copy_qr: "클릭하여 QR 복사"
+  qr_copied: "QR 이미지를 복사했습니다"
   menu:
     edit_profile: "Gam 프로필 편집"
     start: "Gam 시작"
     join_by_url: "초대 URL로 참여"
-    invite: "초대하기"
+    copied: "복사됨"
     participants: "참가자와 권한"
     reconnect_playback: "내 재생 다시 연결"
     leave: "Gam 나가기"

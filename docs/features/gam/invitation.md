@@ -24,7 +24,7 @@ rorotify://gam/<group_id>#invite=<invite_secret>
 6. Receive the latest committed state over P2P and commit the updated participant set and join order.
 7. Display the user as a participant and prepare local playback aligned to the host's playback reference.
 
-Pressing the close button or `Esc` in the participants dialog while waiting for join approval and self-profile synchronization cancels the join attempt. The client stops the connection and event receiver tasks and restores the local queue. After joining completes, closing the participants dialog keeps the user in the group. Closing the host's invite dialog also keeps the group active.
+Pressing the close button or `Esc` in the participants dialog while waiting for join approval and self-profile synchronization cancels the join attempt. The client stops the connection and event receiver tasks and restores the local queue. After joining completes, closing the participants dialog keeps the user in the group. The host's invite QR code and URL copy controls are provided in the Gam dropdown menu, and closing the menu keeps the group active.
 
 A user is not finalized as a full participant until the join completes. The server serializes commit steps so that even concurrent join requests never exceed the 5-participant capacity (including the host). Pending reservations during join verification are subject to expiration and cleanup rules.
 

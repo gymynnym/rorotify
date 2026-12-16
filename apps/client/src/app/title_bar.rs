@@ -16,7 +16,10 @@ impl Client {
                 h_flex()
                     .gap_1()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(self.gam.menu(&self.cursor, cx))
+                    .child(
+                        self.gam
+                            .menu(&self.cursor, self.overlay != super::Overlay::None, cx),
+                    )
                     .child(
                         icon_button("settings", IconName::Settings, t!("common.settings"))
                             .target(Target::Settings, cx)

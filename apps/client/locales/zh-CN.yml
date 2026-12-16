@@ -53,7 +53,6 @@ artwork:
   usage: "内存 %{memory} MB / 磁盘 %{disk} MB%{status}"
 
 gam:
-  invite_title: "Gam 邀请"
   join_title: "加入 Gam"
   participants_title: "Gam 成员与权限"
   profile_title: "编辑 Gam 个人资料"
@@ -61,12 +60,14 @@ gam:
   paste: "粘贴"
   join: "加入"
   copy_invite_url: "复制邀请链接"
-  invite_warning: "任何获得此邀请链接的人都可以加入 Gam。"
+  copy_invite_qr: "复制邀请二维码图片"
+  click_to_copy_qr: "点击复制二维码"
+  qr_copied: "已复制二维码图片"
   menu:
     edit_profile: "编辑 Gam 个人资料"
     start: "启动 Gam"
     join_by_url: "通过邀请链接加入"
-    invite: "邀请"
+    copied: "已复制"
     participants: "成员与权限"
     reconnect_playback: "重新连接我的播放"
     leave: "退出 Gam"

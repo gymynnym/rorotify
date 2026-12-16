@@ -21,9 +21,26 @@ pub(in crate::app) fn fade(
     transition(id.into(), f32::from(visible), policy, window, cx)
 }
 
+#[derive(Clone, Copy)]
+pub(in crate::app) enum PopoverOrigin {
+    Below,
+    Above,
+}
+
 pub(in crate::app) fn present_popover<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     open: bool,
+    child: impl FnOnce(&App) -> E,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<impl IntoElement> {
+    present_popover_from(id, open, PopoverOrigin::Below, child, window, cx)
+}
+
+pub(in crate::app) fn present_popover_from<E: IntoElement + Styled + 'static>(
+    id: impl Into<ElementId>,
+    open: bool,
+    origin: PopoverOrigin,
     child: impl FnOnce(&App) -> E,
     window: &mut Window,
     cx: &mut App,
@@ -53,10 +70,11 @@ pub(in crate::app) fn present_popover<E: IntoElement + Styled + 'static>(
     } else {
         child(cx)
     };
-    Some(offset::Offset::new(
-        content,
-        point(px(0.), travel * remaining),
-    ))
+    let delta = match origin {
+        PopoverOrigin::Below => point(px(0.), travel * remaining),
+        PopoverOrigin::Above => point(px(0.), -travel * remaining),
+    };
+    Some(offset::Offset::new(content, delta))
 }
 
 fn smooth(duration: std::time::Duration, window: &Window, cx: &App) -> Transition {

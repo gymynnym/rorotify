@@ -29,7 +29,6 @@ enum Overlay {
     #[default]
     None,
     Settings,
-    GamInvite,
     GamJoin,
     GamParticipants,
     GamProfile,

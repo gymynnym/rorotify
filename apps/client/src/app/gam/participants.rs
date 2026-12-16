@@ -3,10 +3,12 @@ use super::{
     permissions::{self, PermissionsCombobox},
 };
 use crate::app::Client;
-use gpui::{Context, Div, Entity, SharedString, Subscription, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, Div, Entity, SharedString, Subscription, Window, div, prelude::*, px,
+};
 use gpui_kit::component::{
-    ActiveTheme, Sizable, avatar::AvatarGroup, button::*, combobox::ComboboxEvent, h_flex,
-    label::Label, v_flex,
+    ActiveTheme, Sizable, ThemeStyled, button::*, combobox::ComboboxEvent, h_flex, label::Label,
+    shimmer::ShimmerText, spinner::Spinner, tag::Tag, v_flex,
 };
 use rorotify_gam::{
     session::GamCommand,
@@ -28,13 +30,56 @@ impl Gam {
         }
     }
 
-    pub fn participants(&self) -> AvatarGroup {
-        AvatarGroup::new().small().children(
-            self.view
-                .iter()
-                .flat_map(|view| &view.members)
-                .map(|peer| self.avatar(&peer.id)),
-        )
+    pub fn participants(&self, cx: &App) -> AnyElement {
+        const MAX_VISIBLE: usize = 3;
+        const OVERLAP: gpui::Pixels = px(-7.2);
+
+        let members = self
+            .view
+            .as_ref()
+            .map(|view| view.members.as_slice())
+            .unwrap_or(&[]);
+        if members.is_empty() {
+            return Self::connecting_avatar(cx).into_any_element();
+        }
+
+        let overflow = members.len().saturating_sub(MAX_VISIBLE);
+        let colors = cx.theme();
+        h_flex()
+            .flex_row_reverse()
+            .items_center()
+            .when(overflow > 0, |row| {
+                row.child(
+                    div()
+                        .ml(OVERLAP)
+                        .size(px(24.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full_style(cx)
+                        .bg(colors.secondary)
+                        .border_1()
+                        .border_color(colors.border)
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(format!("+{overflow}")),
+                )
+            })
+            .children(
+                members
+                    .iter()
+                    .take(MAX_VISIBLE)
+                    .enumerate()
+                    .rev()
+                    .map(|(ix, peer)| {
+                        div()
+                            .flex_shrink_0()
+                            .when(ix > 0, |slot| slot.ml(OVERLAP))
+                            .child(self.peer_avatar(&peer.id, cx))
+                    }),
+            )
+            .into_any_element()
     }
 
     pub fn render_participants(&self, cx: &mut Context<Client>) -> Div {
@@ -50,12 +95,21 @@ impl Gam {
                 let id = peer.id.clone();
                 let name_element = match profile_name {
                     Some(name) => Label::new(name).truncate().into_any_element(),
-                    None => gpui_kit::component::shimmer::ShimmerText::new(
-                        t!("common.connecting").into_owned(),
-                    )
-                    .id(SharedString::from(format!("gam-peer-connecting-{id}")))
-                    .truncate()
-                    .into_any_element(),
+                    None => ShimmerText::new(t!("common.connecting").into_owned())
+                        .id(SharedString::from(format!("gam-peer-connecting-{id}")))
+                        .text_color(cx.theme().muted_foreground)
+                        .truncate()
+                        .into_any_element(),
+                };
+                let role_tag = if is_host {
+                    Tag::primary()
+                        .small()
+                        .child(t!("gam.participants.host").into_owned())
+                } else {
+                    Tag::secondary()
+                        .outline()
+                        .small()
+                        .child(t!("gam.participants.member").into_owned())
                 };
                 let mut row = v_flex()
                     .gap_2()
@@ -67,16 +121,10 @@ impl Gam {
                         h_flex()
                             .gap_2()
                             .min_w_0()
-                            .child(self.avatar(&peer.id).small().flex_shrink_0())
+                            .items_center()
+                            .child(self.peer_avatar(&peer.id, cx))
                             .child(div().flex_1().min_w_0().child(name_element))
-                            .child(
-                                Label::new(if is_host {
-                                    t!("gam.participants.host")
-                                } else {
-                                    t!("gam.participants.member")
-                                })
-                                .text_xs(),
-                            )
+                            .child(role_tag)
                             .when(self.host() && !is_host, |row| {
                                 row.child(
                                     Button::new(SharedString::from(format!("transfer-{id}")))
@@ -109,11 +157,19 @@ impl Gam {
             }
             if !view.pending.is_empty() {
                 content = content.child(
-                    Label::new(t!(
-                        "gam.participants.pending_joins",
-                        count = view.pending.len()
-                    ))
-                    .text_sm(),
+                    h_flex()
+                        .items_center()
+                        .gap_1p5()
+                        .child(Spinner::new().xsmall().color(cx.theme().muted_foreground))
+                        .child(
+                            ShimmerText::new(
+                                t!("gam.participants.pending_joins", count = view.pending.len())
+                                    .into_owned(),
+                            )
+                            .id("gam-pending-joins-shimmer")
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground),
+                        ),
                 );
             }
         }

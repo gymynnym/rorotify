@@ -33,7 +33,6 @@ impl Client {
                 view.focus.focus(window, cx);
             }));
         let (title, content) = match self.overlay {
-            Overlay::GamInvite => (t!("gam.invite_title"), self.gam_content(window, cx)),
             Overlay::GamJoin => (t!("gam.join_title"), self.gam_content(window, cx)),
             Overlay::GamParticipants => {
                 (t!("gam.participants_title"), self.gam_content(window, cx))

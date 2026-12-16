@@ -4,6 +4,7 @@ mod invitation;
 mod menu;
 mod participants;
 pub(in crate::app) mod permissions;
+mod qr;
 
 use crate::app::{Client, Overlay};
 use gpui::{AppContext, Context, Entity, Task, Window};
@@ -22,6 +23,7 @@ pub(super) struct Gam {
     view: Option<View>,
     state: SharedState,
     invitation: Option<String>,
+    invitation_qr: Option<std::sync::Arc<gpui::Image>>,
     input: Entity<InputState>,
     pending_link: Option<String>,
     revision: Option<u64>,
@@ -46,6 +48,7 @@ impl Gam {
             view: None,
             state: SharedState::default(),
             invitation: None,
+            invitation_qr: None,
             input: cx
                 .new(|cx| InputState::new(window, cx).placeholder("rorotify://gam/…#invite=…")),
             pending_link,
@@ -89,7 +92,7 @@ impl Gam {
         }
     }
 
-    fn host(&self) -> bool {
+    pub(super) fn host(&self) -> bool {
         self.view
             .as_ref()
             .is_some_and(|v| v.host == self.identity.id)
@@ -190,6 +193,10 @@ impl Client {
     fn apply_gam(&mut self, event: GamEvent, revision_changed: bool, cx: &mut Context<Self>) {
         match event {
             GamEvent::Joined { invitation } => {
+                if let Some(previous) = self.gam.invitation_qr.take() {
+                    previous.remove_asset(cx);
+                }
+                self.gam.invitation_qr = qr::build_qr_image(&invitation);
                 self.gam.invitation = Some(invitation);
                 self.gam.status = t!("gam.status.connecting_peers").into_owned();
             }
@@ -242,6 +249,9 @@ impl Client {
         self.gam.view = None;
         self.gam.state = SharedState::default();
         self.gam.invitation = None;
+        if let Some(previous) = self.gam.invitation_qr.take() {
+            previous.remove_asset(cx);
+        }
         self.gam.revision = None;
         self.playback.leave_gam();
     }

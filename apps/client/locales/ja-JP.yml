@@ -53,7 +53,6 @@ artwork:
   usage: "メモリ %{memory} MB / ディスク %{disk} MB%{status}"
 
 gam:
-  invite_title: "Gam招待"
   join_title: "Gamに参加"
   participants_title: "Gam参加者と権限"
   profile_title: "Gamプロフィール編集"
@@ -61,12 +60,14 @@ gam:
   paste: "貼り付け"
   join: "参加"
   copy_invite_url: "招待URLをコピー"
-  invite_warning: "招待URLを知る人は誰でもGamに参加できます。"
+  copy_invite_qr: "招待QR画像をコピー"
+  click_to_copy_qr: "クリックしてQRをコピー"
+  qr_copied: "QR画像をコピーしました"
   menu:
     edit_profile: "Gamプロフィール編集"
     start: "Gamを開始"
     join_by_url: "招待URLで参加"
-    invite: "招待"
+    copied: "コピー済み"
     participants: "参加者と権限"
     reconnect_playback: "自分の再生を再接続"
     leave: "Gamを退出"
