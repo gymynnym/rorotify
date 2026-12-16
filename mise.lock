@@ -120,3 +120,7 @@ provenance = "github-attestations"
 version = "1.100.1"
 backend = "core:rust"
 specifiers = ["1.100.1"]
+
+[tools.rust.options]
+components = "clippy,rustfmt"
+profile = "minimal"
