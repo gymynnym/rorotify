@@ -25,6 +25,8 @@ When reading Markdown documentation, prioritize the localized file matching the 
 
 ## Documentation and Verification
 
+- **Cohesive document structure**: When updating an existing document, integrate new behavior into the appropriate existing section, table, or list—or reorganize headings when a topic outgrows its current layout—rather than appending ad-hoc paragraphs in the middle or at the end. Keep every document aligned with existing formatting conventions so it reads as if designed cohesively from the start.
+- **Single source of truth**: Document each behavior in its canonical feature document and reference it with relative links (and section anchors when helpful) from related documents instead of repeating the same explanation across multiple files.
 - Whenever you change the content or meaning of a Markdown document that has localized i18n counterparts (such as `README.md` / `docs/README.*.md`, `CONTRIBUTING.md` / `docs/CONTRIBUTING.*.md`, or `docs/**/*.md` / `docs/**/*.ko-KR.md`), update **all** of its localized counterparts together to keep every language in sync (language-specific typo or phrasing fixes that do not change meaning do not require editing other locales).
 - When changing behavior, update the corresponding tests and both English (`*.md`) and Korean (`*.ko-KR.md`) feature documents under `docs/features/`.
 - Run all repository checks from the root before finishing:
