@@ -26,7 +26,7 @@
 | `window.x`, `window.y`, `window.maximized` | 창 이동이나 크기 변경 시 저장하는 위치와 최대화 상태 |
 | `appearance.locale` | 화면 언어. `system`(기본값), `en-US`, `ko-KR`, `ja-JP`, `zh-CN` 중 선택 |
 | `appearance.theme` | `system`, `light`, `dark` |
-| `appearance.font_family` | 빈 문자열이면 [IBM Plex Sans를 언어에 맞게 자동 선택](../design/_index.ko-KR.md#글꼴-선택과-다국어-표기)한다. 설치한 글꼴이나 내장 글꼴의 이름을 입력하면 화면과 곡 정보에 해당 글꼴을 우선 적용한다. |
+| `appearance.font_family` | 빈 문자열이면 [IBM Plex Sans를 언어에 맞게 자동 선택](../design/typography.ko-KR.md)한다. 설치한 글꼴이나 내장 글꼴의 이름을 입력하면 화면과 곡 정보에 해당 글꼴을 우선 적용한다. |
 | `appearance.font_size` | 글자 크기, 8~24 |
 | `appearance.opacity` | 배경 불투명도, 0~1 |
 | `appearance.background_blur` | 창 배경 흐림 |

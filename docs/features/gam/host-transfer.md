@@ -2,7 +2,7 @@
 
 [🇺🇸 English](host-transfer.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](host-transfer.ko-KR.md)
 
-The host determines the ordering of shared state changes and the playback reference. The server commits the current host and `host_epoch`, coordinating so that changes from multiple hosts cannot be committed concurrently in the same group.
+The group creator starts as the initial host. The host determines the ordering of shared state changes and the playback reference. The server commits the current host and `host_epoch`, coordinating so that changes from multiple hosts cannot be committed concurrently in the same group.
 
 ## FIFO Order
 

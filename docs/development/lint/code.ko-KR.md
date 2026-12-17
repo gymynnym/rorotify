@@ -5,6 +5,7 @@
 Rust는 Clippy로 모든 타깃과 기능을 검사하며 경고를 오류로 처리한다. Go 서버는 [golangci-lint 설정](../../../apps/server/.golangci.yml)에 따라 검사한다.
 
 ```sh
+mise run lint
 mise run apps:client:lint
 mise run crates:core:lint
 mise run crates:gam:lint

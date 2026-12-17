@@ -24,7 +24,7 @@ In another terminal, run `curl http://127.0.0.1:8787/health` to verify the serve
 | `GAM_ALLOW_PRIVATE_PEERS` | Unset | When `true`, allows TURN relaying to localhost and private network peers |
 | `GAM_ORIGIN` | Unset | Exact browser Origin to allow when permitting browser origins |
 
-Allow private-network relaying as shown above only for local testing. When testing with another device on a local network, set the server listen address and advertised TURN IP to the actual LAN address and update the client's server URL accordingly. TURN relay uses UDP ports `49152` through `49252`. In production, the control connection is exposed as HTTPS/WSS behind a TLS termination endpoint.
+Allow private-network relaying as shown above only for local testing. When testing with another device on a local network, set the server listen address and advertised TURN IP to the actual LAN address and update the client's server URL accordingly. TURN relay uses UDP ports `49152` through `49252`. In production, the control connection is exposed as HTTPS/WSS behind a TLS termination endpoint; see [Gam Server Deployment](../../deploy/server.md) for EC2 and Tailscale configuration.
 
 ## Connecting the Client
 

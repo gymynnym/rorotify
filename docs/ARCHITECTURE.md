@@ -20,6 +20,8 @@ Rorotify is a low-memory native Spotify client built with Rust and GPUI Kit.
   - `features/`: Detailed feature documentation
   - `development/`: Development environment, verification, and release documentation
 
+Each documentation folder's `_index.md` serves strictly as an entry index, containing only a title, language links, a one-line summary, and a bullet list linking the folder's detail documents.
+
 ## Features
 
 | Feature | Description |

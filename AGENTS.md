@@ -15,7 +15,7 @@ When reading Markdown documentation, prioritize the localized file matching the 
 
 - **Source code and comments**: Write all code, identifiers, commit-ready strings, configuration files, and comments in **English**.
 - **Documentation under `docs/`**: Write default documentation under `docs/` (`*.md`) in **English**, and maintain Korean translations as `*.ko-KR.md` alongside them. Keep English and Korean versions in sync when changing behavior. Top-level localized files (`docs/README.*.md`, `docs/CONTRIBUTING.*.md`) follow their respective locales.
-- **UI and error localization**: Keep user-facing strings in each crate's `locales/*.yml` catalogs (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`) with exact key parity across all locales. CJK characters are only permitted in localized Markdown files under `docs/` (`*.ko-KR.md`, `*.ja-JP.md`, `*.zh-CN.md`) and `**/locales/*.yml` (enforced by `mise run repo:cjk:lint`).
+- **UI and error localization**: Keep user-facing strings in each crate's `locales/*.yml` catalogs (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`) with exact key parity across all locales. CJK characters are only permitted in localized Markdown files under `docs/` and `scripts/` (`*.ko-KR.md`, `*.ja-JP.md`, `*.zh-CN.md`) and `**/locales/*.yml` (enforced by `mise run repo:cjk:lint`).
 
 ## Code Style and Comments
 

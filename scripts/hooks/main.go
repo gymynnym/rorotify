@@ -9,7 +9,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: hooks <markdown-hyperlinks|cjk|branch-name>")
+		fmt.Fprintln(os.Stderr, "usage: hooks <markdown-hyperlinks|markdown-index|cjk|branch-name>")
 		os.Exit(1)
 	}
 	if os.Args[1] == "branch-name" {
@@ -25,7 +25,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: hooks <markdown-hyperlinks|cjk|branch-name>")
+		fmt.Fprintln(os.Stderr, "usage: hooks <markdown-hyperlinks|markdown-index|cjk|branch-name>")
 		os.Exit(1)
 	}
 	output, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
@@ -40,6 +40,9 @@ func main() {
 	case "markdown-hyperlinks":
 		err = checkMarkdownHyperlinks(root)
 		success = "Markdown link and inline formatting validation passed"
+	case "markdown-index":
+		err = checkMarkdownIndex(root)
+		success = "Markdown index validation passed"
 	case "cjk":
 		err = checkCJKPolicy(root)
 		success = "CJK policy validation passed"

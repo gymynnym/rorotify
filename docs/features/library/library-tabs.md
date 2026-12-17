@@ -20,4 +20,6 @@ The existing list stays visible while refreshing. If the selected item moved to 
 
 If the total item count changes or the same ID appears again while loading the next page, the list is reloaded from the beginning. If the list changes again during reload or the request fails, the existing list is kept so you can retry.
 
+Library queries run on a worker thread separate from playback processing and fetch results page by page. Loading, empty, and error states are handled distinctly; failed queries can be retried, and stale responses arriving after navigating to another view are ignored. Browsing lists never modifies the playback queue, while track play and enqueue actions connect to the [Rorotify local queue](../playback/queue.md).
+
 Fetching albums and liked songs requires the `user-library-read` scope. Private and collaborative playlists use `playlist-read-private` and `playlist-read-collaborative`. Authentication uses the session from [Spotify Web API integration](../integration/spotify-web-api.md).

@@ -9,6 +9,8 @@ pre-commit:
       run: mise run repo:cjk:lint
     - name: docs-markdown-hyperlinks-lint
       run: mise run docs:markdown-hyperlinks:lint
+    - name: docs-markdown-index-lint
+      run: mise run docs:markdown-index:lint
     - name: format-check
       run: mise run format:check
 

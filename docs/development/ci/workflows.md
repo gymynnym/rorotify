@@ -4,7 +4,7 @@
 
 This repository uses a single main branch (`master`) with no separate `develop` branch. All regular contribution PRs target `master`; maintenance branches (`release/(client|server)-vX.Y[.Z]`) are used only when patching an earlier release. Working branches follow the prefixes `feature/`, `fix/`, `perf/`, `hotfix/`, `docs/`, `chore/`, `refactor/`, `ci/`, `build/`, and `test/`, which are validated by a [Git hook](../git-hooks/checks.md) before pushing to `origin`.
 
-The [CI workflow](../../../.github/workflows/ci.yml) checks out the latest commit of PRs targeting `master` or `release/*`. It runs formatting, linting, testing, and auditing as separate jobs, cancelling any previous run for the same PR when a new run starts. The lint job also runs Gitleaks to scan commits in the PR for secrets.
+The [CI workflow](../../../.github/workflows/ci.yml) checks out the latest commit of PRs targeting `master` or `release/*`. It runs formatting, linting, testing, and auditing as separate jobs, cancelling any previous run for the same PR when a new run starts. The lint job also runs Gitleaks to scan commits in the PR for secrets. All workflow definitions are managed in the [workflows directory](../../../.github/workflows); tag-based deployments are covered in [Releases](../release/_index.md).
 
 The [shared setup action](../../../.github/actions/setup/action.yml) installs mise tools and restores Rust and Go caches. On Linux, it also installs the required GPUI system libraries appropriate for each job.
 

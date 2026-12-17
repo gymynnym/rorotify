@@ -20,7 +20,7 @@ Server startup, shutdown, and environment variable handling live in `apps/server
 
 The information handled by the server consists of the group routing identifier, per-run participant IDs and public keys, join order, connection state, host epoch, and commit records. Commit records contain the revision, ciphertext hash, and signed acknowledgments. Invite secrets, message decryption keys, plaintext queues, and plaintext profiles are never sent to the server.
 
-The server is the trusted coordinator for join ordering, host selection, and change commits. While content confidentiality is protected by client-side E2EE, continued group coordination without the server is not guaranteed. If the control connection to the server is lost, new change commits halt. When the server restarts, in-memory groups are discarded and existing clients do not arbitrarily restore them.
+The server is the trusted coordinator for join ordering, host selection, and change commits. While content confidentiality is protected by client-side E2EE, continued group coordination without the server is not guaranteed. If the control connection to the server is lost, new change commits halt. When the last participant leaves, the group is destroyed and is never restarted or restored. When the server restarts, in-memory groups are discarded and existing clients do not arbitrarily restore them.
 
 In production, the control API uses HTTPS/WSS. TURN credentials are short-lived and isolated from E2EE keys. Hiding connection metadata such as IP addresses and traffic sizes is outside the scope of E2EE guarantees.
 

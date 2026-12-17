@@ -19,6 +19,8 @@ func TestAllowedCJKPaths(t *testing.T) {
 		{"docs/features/gam/_index.ko-KR.md", true},
 		{"docs/README.ja-JP.md", true},
 		{"docs/CONTRIBUTING.zh-CN.md", true},
+		{"scripts/hooks/README.md", false},
+		{"scripts/hooks/README.ko-KR.md", true},
 		{"locales/ko-KR.yml", true},
 		{"apps/client/locales/ko-KR.yml", true},
 		{"crates/gam/locales/zh-CN.yml", true},

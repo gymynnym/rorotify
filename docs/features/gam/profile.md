@@ -2,7 +2,7 @@
 
 [🇺🇸 English](profile.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](profile.ko-KR.md)
 
-A Gam profile consists of `id`, `username`, and `avatar`, and is kept separate from Spotify account identifiers.
+The feature name is fixed as `Gam` in both the UI (preserving capitalization) and documentation. Everyone in a group is called a participant, divided into the host and members. A Gam profile consists of `id`, `username`, and `avatar`, and is kept separate from Spotify account identifiers.
 
 | Field | Behavior |
 | --- | --- |

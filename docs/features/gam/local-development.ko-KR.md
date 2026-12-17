@@ -24,7 +24,7 @@ GAM_ALLOW_PRIVATE_PEERS=true ./target/rorotify-server
 | `GAM_ALLOW_PRIVATE_PEERS` | 미설정 | `true`이면 로컬 및 사설망 peer로 TURN 중계를 허용 |
 | `GAM_ORIGIN` | 미설정 | 브라우저 Origin을 허용할 경우 지정하는 정확한 Origin |
 
-로컬 테스트에서만 위와 같이 사설망 중계를 허용한다. 내부망의 다른 기기와 테스트할 때는 서버 수신 주소와 TURN 안내 IP를 실제 내부망 주소로 설정하고 클라이언트의 서버 주소를 함께 수정한다. TURN 릴레이에는 UDP 포트 `49152`부터 `49252`까지 사용한다. 운영 환경의 제어 연결은 TLS 종료 지점을 통해 HTTPS/WSS를 제공한다.
+로컬 테스트에서만 위와 같이 사설망 중계를 허용한다. 내부망의 다른 기기와 테스트할 때는 서버 수신 주소와 TURN 안내 IP를 실제 내부망 주소로 설정하고 클라이언트의 서버 주소를 함께 수정한다. TURN 릴레이에는 UDP 포트 `49152`부터 `49252`까지 사용한다. 운영 환경의 제어 연결은 TLS 종료 지점을 통해 HTTPS/WSS를 제공하며, EC2와 Tailscale 구성은 [Gam 서버 배포](../../deploy/server.ko-KR.md)를 참고한다.
 
 ## 클라이언트 연결
 

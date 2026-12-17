@@ -19,7 +19,7 @@ func isAllowedCJKPath(rel string) bool {
 		return false
 	}
 	base := strings.ToLower(parts[len(parts)-1])
-	if parts[0] == "docs" && isLocalizedCJKMarkdown(base) {
+	if (parts[0] == "docs" || parts[0] == "scripts") && isLocalizedCJKMarkdown(base) {
 		return true
 	}
 	ext := strings.ToLower(filepath.Ext(base))
@@ -133,7 +133,7 @@ func checkCJKPolicy(root string) error {
 	}
 	if len(failures) > 0 {
 		slices.Sort(failures)
-		return fmt.Errorf("CJK policy validation failed (CJK is only allowed in localized docs/**/*.{ko-KR,ja-JP,zh-CN}.md and **/locales/*.yml)\n%s", strings.Join(failures, "\n"))
+		return fmt.Errorf("CJK policy validation failed (CJK is only allowed in localized {docs,scripts}/**/*.{ko-KR,ja-JP,zh-CN}.md and **/locales/*.yml)\n%s", strings.Join(failures, "\n"))
 	}
 	return nil
 }

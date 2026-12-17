@@ -2,7 +2,7 @@
 
 [🇺🇸 English](publishing.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](publishing.ko-KR.md)
 
-Complete [formatting, linting, testing, and auditing](../_index.md) locally before cutting a release. Pushing a product-specific tag to the remote repository triggers its corresponding workflow. Legacy `v*` tags do not trigger new releases.
+The client and the Gam server are released from the same repository with independent tags and versions; separate per-product releases can be created even from the same commit, and product versions are managed independently from the Gam connection protocol version. Complete [formatting, linting, testing, and auditing](../_index.md) locally before cutting a release. Pushing a product-specific tag to the remote repository triggers its corresponding workflow. Legacy `v*` tags do not trigger new releases.
 
 | Tag | Workflow | Targets | Distribution |
 | --- | --- | --- | --- |

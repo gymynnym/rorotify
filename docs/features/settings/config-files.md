@@ -26,7 +26,7 @@ Window coordinates `window.x` and `window.y` are used on the next window restora
 | `window.x`, `window.y`, `window.maximized` | Position and maximized state saved when moving or resizing the window |
 | `appearance.locale` | UI language: `system` (default), `en-US`, `ko-KR`, `ja-JP`, or `zh-CN` |
 | `appearance.theme` | `system`, `light`, or `dark` |
-| `appearance.font_family` | When empty, [IBM Plex Sans is automatically selected for the active language](../design/_index.md#font-selection-and-multilingual-rendering). Specifying an installed or bundled font name prioritizes that font across the UI and track metadata. |
+| `appearance.font_family` | When empty, [IBM Plex Sans is automatically selected for the active language](../design/typography.md). Specifying an installed or bundled font name prioritizes that font across the UI and track metadata. |
 | `appearance.font_size` | Font size, `8`–`24` |
 | `appearance.opacity` | Background opacity, `0`–`1` |
 | `appearance.background_blur` | Window background blur |

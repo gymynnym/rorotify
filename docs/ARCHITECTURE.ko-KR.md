@@ -20,6 +20,8 @@ Rorotify는 Rust와 GPUI Kit 기반의 low-memory 네이티브 Spotify 클라이
   - `features/`: 기능별 상세 문서
   - `development/`: 개발 환경, 검증과 배포 문서
 
+각 문서 폴더의 `_index.md`는 제목, 언어 이동, 한 줄 설명과 해당 폴더의 세부 문서 링크만 제공하는 인덱스 역할을 수행한다.
+
 ## 기능
 
 | 한글 기능명 | 영문 기능명 | 설명 |

@@ -5,6 +5,7 @@
 For Rust, Clippy checks all targets and features and treats warnings as errors. For the Go server, linting follows the [golangci-lint configuration](../../../apps/server/.golangci.yml).
 
 ```sh
+mise run lint
 mise run apps:client:lint
 mise run crates:core:lint
 mise run crates:gam:lint

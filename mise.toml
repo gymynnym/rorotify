@@ -89,6 +89,9 @@ run = "govulncheck ./..."
 [tasks."docs:markdown-hyperlinks:lint"]
 run = "go -C scripts/hooks run . markdown-hyperlinks"
 
+[tasks."docs:markdown-index:lint"]
+run = "go -C scripts/hooks run . markdown-index"
+
 [tasks."repo:cjk:lint"]
 run = "go -C scripts/hooks run . cjk"
 
@@ -127,6 +130,7 @@ depends = [
   "crates:gam:lint",
   "apps:server:lint",
   "docs:markdown-hyperlinks:lint",
+  "docs:markdown-index:lint",
   "repo:cjk:lint",
 ]
 

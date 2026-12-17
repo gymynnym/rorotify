@@ -16,4 +16,4 @@ git diff
 mise run format:check
 ```
 
-Rust tasks use `cargo fmt`, and Go server tasks use `gofmt -s`. The top-level commands cover the Rust client, shared crates, and Go server. To check a single target, run the [per-target task](../../../mise.toml) such as `mise run apps:client:format:check`.
+Rust tasks use `cargo fmt`, and Go server tasks use `gofmt -s`. The top-level commands cover the Rust client, shared crates, and Go server. To check a single target, run the [per-target task](../../../mise.toml) such as `mise run apps:client:format:check`. Format checks also run in the [pre-commit hook](../git-hooks/checks.md) and in [CI](../ci/workflows.md).

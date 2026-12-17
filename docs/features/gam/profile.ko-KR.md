@@ -2,7 +2,7 @@
 
 [🇺🇸 English](profile.md) / [🇰🇷 한국어](profile.ko-KR.md)
 
-Gam 프로필은 `id`, `username`, `avatar`로 구성하며 Spotify 계정 식별자와 분리한다.
+화면과 문서에서 기능명은 대소문자를 포함해 `Gam`으로 고정한다. 그룹에 속한 모든 사용자는 참가자라고 부르며 호스트와 멤버 역할로 구분한다. Gam 프로필은 `id`, `username`, `avatar`로 구성하며 Spotify 계정 식별자와 분리한다.
 
 | 항목 | 동작 |
 | --- | --- |
