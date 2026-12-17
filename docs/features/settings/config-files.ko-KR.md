@@ -2,19 +2,34 @@
 
 [🇺🇸 English](config-files.md) / [🇰🇷 한국어](config-files.ko-KR.md)
 
-클라이언트 설정은 `~/.config/rorotify/config.toml`에 저장한다. `ROROTIFY_CONFIG` 환경 변수로 파일 경로를 변경할 수 있다. 전체 구성은 [설정 예시](../../../apps/client/config/config.example.toml)를 참고한다. [커서와 단축키](keybindings.ko-KR.md)의 `keybindings.toml`과 사용자 테마(색상, 모서리 반경, 그림자)인 `themes.toml`도 같은 디렉터리에서 관리한다.
+Rorotify는 사용자 설정을 `~/.config/rorotify/` 아래 TOML 파일로, 실행 상태 파일을 `~/.local/state/rorotify/` 아래에 보관한다. `ROROTIFY_CONFIG` 환경 변수로 `config.toml` 경로를 변경할 수 있으며, `keybindings.toml`과 `themes.toml`도 같은 디렉터리에서 불러온다. 전체 구성은 [설정 예시](../../../apps/client/config/config.example.toml)를 참고한다.
 
-앱을 시작하면 [기본 설정 예시](../../../apps/client/config/)를 기준으로 `~/.config/rorotify/`의 `config.toml`, `themes.toml`, `keybindings.toml`, `credentials.toml` 중 없는 파일만 생성한다. 실행 시 `~/.config/rorotify/credentials.toml`의 TOML 형식이 잘못되었거나 `spotify.client_id`가 비어 있거나 형식(32자리 16진수)에 맞지 않거나, 입력된 `soloist.api_key`가 유효한 키 형식에 맞지 않으면 인증 정보 입력 폼을 표시한다. 각 입력 칸은 마스킹(`masked`) 상태로 기존에 읽을 수 있는 값을 미리 채워 표시하고, 관련 대시보드 링크와 간단한 안내를 함께 표시한다. 저장하면 기존 주석을 보존하며 파일을 원자적으로 갱신하고 Spotify 로그인 단계로 이어진다. `~/.local/state/rorotify/`의 `queue.toml`과 로그인 세션 `credentials.toml`은 앱이 필요한 상위 디렉터리와 함께 자동으로 생성하고 관리한다.
+## 파일 위치와 초기화
 
-## 실시간 반영
+| 경로 | 역할 | 실시간 반영 |
+| --- | --- | --- |
+| `~/.config/rorotify/config.toml` | 화면, 창, 라이브러리, 재생, 캐시, Gam, 업데이트 설정 | 지원 |
+| `~/.config/rorotify/themes.toml` | 라이트/다크 사용자 테마 정의 | 지원 |
+| `~/.config/rorotify/keybindings.toml` | 사용자 지정 [커서와 단축키](keybindings.ko-KR.md) | 지원 |
+| `~/.config/rorotify/credentials.toml` | 정적 인증 설정(`spotify.client_id`, `soloist.api_key`) | 제외 |
+| `~/.local/state/rorotify/credentials.toml` | 갱신되는 `spotify.session` 토큰 | 앱 관리 |
+| `~/.local/state/rorotify/queue.toml` | 저장된 [재생 대기열](../playback/queue.ko-KR.md) | 앱 관리 |
+| `~/.local/state/rorotify/update.toml` | [자동 업데이트](updates.ko-KR.md) 확인 캐시 | 앱 관리 |
+| `~/.cache/rorotify/artwork/` | 디스크 [앨범 아트 캐시](#앨범-아트-캐시) | 앱 관리 |
 
-앱은 `config.toml`, `themes.toml`, `keybindings.toml`을 감시한다. 외부 편집기에서 파일을 저장하면 변경한 설정을 실행 중인 앱에 반영한다. 생략한 항목은 기본값을 적용한다. `credentials.toml`은 감시 대상에서 제외한다.
+앱을 시작하면 [기본 설정 예시](../../../apps/client/config/)를 기준으로 `~/.config/rorotify/`의 `config.toml`, `themes.toml`, `keybindings.toml`, `credentials.toml` 중 없는 파일만 생성한다. `~/.local/state/rorotify/` 아래 상태 파일과 필요한 상위 디렉터리는 자동으로 생성한다.
 
-세 파일은 각각 검증한다. 파일 형식이나 값이 잘못되면 해당 파일의 마지막 정상 설정을 유지하고 오류를 표시한다. 처음 실행할 때부터 오류가 있으면 기본값을 적용한다. 파일을 수정해 저장하면 정상 설정을 다시 불러오고 오류 표시를 해제한다.
+실행 시 `~/.config/rorotify/credentials.toml`의 TOML 형식이 잘못되었거나 `spotify.client_id`가 비어 있거나 32자리 16진수 형식에 맞지 않거나, 입력된 `soloist.api_key`가 유효한 키 형식에 맞지 않으면 인증 정보 입력 폼을 표시한다. 각 입력 칸은 마스킹(`masked`) 상태로 읽을 수 있는 기존 값을 미리 채워 표시하며 관련 대시보드 링크와 간단한 안내를 제공한다. 저장하면 기존 주석을 보존하며 파일을 원자적으로 갱신하고 Spotify 로그인 단계로 이어진다.
 
-자동 저장 시 디스크의 최신 파일에서 앱이 변경한 항목만 수정한다. 기존 주석과 알 수 없는 항목은 보존한다. 자동 저장을 기다리는 동안 같은 항목을 외부에서 수정하면 외부 값을 우선한다. 설정 창에서 편집 중인 값은 유지하며, 같은 항목을 서로 다르게 변경한 경우에는 저장을 중단한다. 이때 설정 창을 다시 열어 파일의 최신 값을 확인할 수 있다.
+## 저장과 실시간 반영
 
-창 위치 `window.x`, `window.y`는 다음 창 복원 시 사용한다. Gam 서버 주소를 변경해도 참여 중인 그룹의 연결은 유지하며 다음 연결부터 새 주소를 사용한다.
+앱은 `config.toml`, `themes.toml`, `keybindings.toml`을 감시한다. 외부 편집기에서 파일을 저장하면 변경한 설정을 실행 중인 앱에 즉시 반영하고 생략한 항목은 기본값을 적용한다. `credentials.toml`은 감시 대상에서 제외한다.
+
+감시 대상 세 파일은 각각 독립적으로 검증한다. 파일 형식이나 값이 잘못되면 해당 파일의 마지막 정상 설정을 유지하고 오류를 표시한다. 처음 실행할 때부터 오류가 있으면 기본값을 적용하며, 파일을 수정해 저장하면 정상 설정을 다시 불러오고 오류 표시를 해제한다.
+
+목록 종류, 보기 방식, 사이드바 접힘과 창 위치는 직접 조작할 때 자동 저장한다. 자동 저장 시 디스크의 최신 파일에서 앱이 변경한 항목만 수정하며 기존 주석과 알 수 없는 항목을 보존한다. 자동 저장을 기다리는 동안 같은 항목을 외부에서 수정하면 외부 값을 우선한다. 설정 창에서 편집 중인 값은 유지하며, 같은 항목을 서로 다르게 변경한 경우에는 저장을 중단하므로 설정 창을 다시 열어 파일의 최신 값을 확인할 수 있다. 모든 설정 파일은 임시 파일 작성과 원자적 교체로 저장하며 Unix 파일 권한은 소유자 읽기/쓰기로 제한한다.
+
+일부 설정은 즉시 소급하지 않고 다음 수명 주기에 반영한다. `window.x`, `window.y`는 다음 창 복원 시 적용하며, `gam.server_url`을 변경해도 참여 중인 그룹 연결은 유지하고 다음 연결부터 새 주소를 사용한다.
 
 ## 설정 항목
 
@@ -49,11 +64,7 @@
 | `gam.permissions.*` | 새 Gam 그룹을 시작할 때 멤버에게 부여하는 기본 권한 (`add`, `remove`, `reorder`, `shuffle`, `play`, `pause`, `skip`, `seek`, `repeat`, 기본값 모두 `true`) |
 | `updates.check_on_startup` | 앱 시작 시 GitHub 릴리스에서 클라이언트 업데이트를 자동으로 확인할지 여부(기본값 `true`). 자세한 동작은 [자동 업데이트](updates.ko-KR.md)를 참고한다. |
 
-화면 배율은 설정의 창/화면 탭이나 [단축키](keybindings.ko-KR.md)로 조절한다. 단축키로 변경한 배율은 즉시 적용하고 자동 저장한다. 창 크기와 `appearance.font_size` 값은 유지한다. 배율을 높여 표시 공간이 좁아지면 사이드바의 표시 너비와 그리드 열 수를 조절하고, 목록에서는 가수나 소유자를 제목 아래에 표시한다.
-
-목록 종류, 보기 방식, 사이드바 접힘과 창 위치는 직접 조작할 때 자동 저장한다. 파일은 임시 파일 작성과 교체로 저장하며 Unix 파일 권한은 소유자 읽기/쓰기로 제한한다.
-
-정적 인증 설정(`soloist.api_key`, `spotify.client_id`)은 `~/.config/rorotify/credentials.toml`에서 관리한다. 갱신되는 `spotify.session`은 `~/.local/state/rorotify/credentials.toml`에서 관리하며 [재생 대기열](../playback/queue.ko-KR.md)(`queue.toml`)과 [업데이트 확인 캐시](updates.ko-KR.md)(`update.toml`)도 같은 상태 디렉터리에 함께 저장한다.
+화면 배율(`window.zoom`)은 설정의 창/화면 탭이나 [단축키](keybindings.ko-KR.md)로 조절한다. 단축키로 변경한 배율은 창 크기와 `appearance.font_size` 값을 유지한 채 즉시 적용하고 자동 저장한다. 배율을 높여 표시 공간이 좁아지면 사이드바 표시 너비와 그리드 열 수를 조절하고, 목록에서는 가수나 소유자를 제목 아래에 표시한다.
 
 ## 사용자 테마 (`themes.toml`)
 

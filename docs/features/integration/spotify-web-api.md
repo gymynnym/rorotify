@@ -4,10 +4,15 @@
 
 Rorotify uses `spotify.client_id` from `~/.config/rorotify/credentials.toml` and `spotify.session` from `~/.local/state/rorotify/credentials.toml`. If the stored session includes a `client_id`, that value takes precedence. Startup validation and the initial credentials input form are covered in [Configuration Files](../settings/config-files.md).
 
+## Authentication and Token Refresh
+
 - If no saved session exists, click **Sign in with Spotify** on the authentication screen to start browser-based PKCE authorization. A local callback server tries sequential loopback ports starting at `http://127.0.0.1:43821/callback` (falling back to an OS-assigned ephemeral loopback port if the range is busy), exchanges the authorization code for tokens, and automatically saves them to `~/.local/state/rorotify/credentials.toml`. Because Spotify PKCE accepts dynamic loopback ports, any registered `http://127.0.0.1:<port>/callback` URI in the Spotify Developer Dashboard works.
 - Authentication uses `access_token`, `refresh_token`, and `expiry`, refreshing the token when it expires or is rejected.
 - Refreshed sessions are saved atomically to the credentials state file while preserving other entries.
 - Token refreshes across library and playback worker threads are serialized, and sessions refreshed by another thread are reused.
+
+## API Usage
+
 - Saved albums, playlists, detail track lists, and album/playlist/track search results are fetched page by page. See [Library](../library/_index.md).
 - The client queries the current playback state and available devices, and sends play/pause, seek, volume, and device transfer requests. It does not read or modify the Spotify queue. It also fetches the user's display name from their profile to show in the sidebar.
 - Network requests run on dedicated worker threads and honor rate-limit retry delays.

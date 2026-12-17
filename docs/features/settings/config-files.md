@@ -2,19 +2,34 @@
 
 [🇺🇸 English](config-files.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](config-files.ko-KR.md)
 
-Client settings are stored in `~/.config/rorotify/config.toml`. You can override the file path with the `ROROTIFY_CONFIG` environment variable. See the [example configuration](../../../apps/client/config/config.example.toml) for the complete layout. `keybindings.toml` for [Cursor and Keybindings](keybindings.md) and `themes.toml` for custom themes (colors, corner radius, and shadows) are managed in the same directory.
+Rorotify stores user configuration as TOML files under `~/.config/rorotify/` and runtime state under `~/.local/state/rorotify/`. You can override the `config.toml` path with the `ROROTIFY_CONFIG` environment variable; `keybindings.toml` and `themes.toml` are resolved from the same directory. See the [example configuration](../../../apps/client/config/config.example.toml) for the full layout.
 
-On startup, Rorotify creates only the missing files among `config.toml`, `themes.toml`, `keybindings.toml`, and `credentials.toml` in `~/.config/rorotify/` using the [default configuration examples](../../../apps/client/config/). If `~/.config/rorotify/credentials.toml` has invalid TOML syntax, if `spotify.client_id` is empty or does not match the 32-character hexadecimal format, or if a provided `soloist.api_key` does not match the valid key format, the app displays a credentials input form. Each input field is masked (`masked`) and pre-filled with any readable existing value, accompanied by links to the relevant dashboards and brief guidance. Saving preserves existing comments, updates the file atomically, and proceeds to Spotify sign-in. `queue.toml` and the login session `credentials.toml` under `~/.local/state/rorotify/` are created and managed automatically along with any required parent directories.
+## File Locations and Startup
 
-## Live Reload
+| Path | Role | Live Reload |
+| --- | --- | --- |
+| `~/.config/rorotify/config.toml` | General appearance, window, library, playback, cache, Gam, and update settings | Yes |
+| `~/.config/rorotify/themes.toml` | Custom light and dark theme presets | Yes |
+| `~/.config/rorotify/keybindings.toml` | Custom [cursor and keybindings](keybindings.md) | Yes |
+| `~/.config/rorotify/credentials.toml` | Static credentials (`spotify.client_id`, `soloist.api_key`) | No |
+| `~/.local/state/rorotify/credentials.toml` | Refreshed `spotify.session` tokens | Managed by app |
+| `~/.local/state/rorotify/queue.toml` | Persisted [playback queue](../playback/queue.md) | Managed by app |
+| `~/.local/state/rorotify/update.toml` | [Automatic update](updates.md) check cache | Managed by app |
+| `~/.cache/rorotify/artwork/` | Disk [artwork cache](#artwork-cache) | Managed by app |
 
-The app watches `config.toml`, `themes.toml`, and `keybindings.toml`. When you save changes in an external editor, the updated settings are applied to the running app. Omitted keys fall back to their defaults. `credentials.toml` is excluded from file watching.
+On startup, Rorotify creates only the missing files among `config.toml`, `themes.toml`, `keybindings.toml`, and `credentials.toml` in `~/.config/rorotify/` using the [default configuration examples](../../../apps/client/config/). State files under `~/.local/state/rorotify/` and any required parent directories are created automatically.
 
-Each of the three files is validated independently. If a file has invalid syntax or values, Rorotify keeps the last valid configuration for that file and displays an error. If a file is already invalid at startup, defaults are applied. Saving a fixed file reloads the valid configuration and clears the error notice.
+If `~/.config/rorotify/credentials.toml` has invalid TOML syntax, if `spotify.client_id` is empty or does not match the 32-character hexadecimal format, or if a provided `soloist.api_key` does not match the valid key format, the app displays a credentials input form on startup. Each input field is masked (`masked`) and pre-filled with any readable existing value, accompanied by links to the relevant dashboards and brief guidance. Saving preserves existing comments, updates the file atomically, and proceeds to Spotify sign-in.
 
-During auto-save, Rorotify updates only the keys it modified against the latest file on disk, preserving existing comments and unknown keys. If the same key is edited externally while an auto-save is pending, the external value takes precedence. Values currently being edited in the Settings dialog are preserved, and saving is aborted if the same key was changed differently on disk; reopening the Settings dialog lets you inspect the latest values from the file.
+## Saving and Live Reload
 
-Window coordinates `window.x` and `window.y` are used on the next window restoration. Changing the Gam server URL keeps the current group connection alive and uses the new address on the next connection.
+The app watches `config.toml`, `themes.toml`, and `keybindings.toml`. When you save changes in an external editor, updated settings apply immediately to the running app, and omitted keys fall back to their defaults. `credentials.toml` is excluded from file watching.
+
+Each watched file is validated independently. If a file has invalid syntax or values, Rorotify keeps the last valid configuration for that file and displays an error. If a file is already invalid at startup, defaults are applied. Saving a fixed file reloads the valid configuration and clears the error notice.
+
+Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. During auto-save, Rorotify updates only the keys it modified against the latest file on disk, preserving existing comments and unknown keys; if the same key is edited externally while an auto-save is pending, the external value takes precedence. Values currently being edited in the Settings dialog are preserved, and saving is aborted if the same key was changed differently on disk so you can reopen the dialog to inspect the latest values. All config writes use temporary file creation and atomic replacement with Unix permissions restricted to owner read/write.
+
+Some settings take effect on the next lifecycle event rather than retroactively: `window.x` and `window.y` are applied on the next window restoration, and changing `gam.server_url` keeps any active Gam group alive and applies on the next connection.
 
 ## Configuration Keys
 
@@ -49,11 +64,7 @@ Window coordinates `window.x` and `window.y` are used on the next window restora
 | `gam.permissions.*` | Default permissions granted to members when starting a new Gam group (`add`, `remove`, `reorder`, `shuffle`, `play`, `pause`, `skip`, `seek`, `repeat`; all default to `true`) |
 | `updates.check_on_startup` | Whether to check GitHub Releases for client updates on startup (default `true`). See [Automatic Updates](updates.md). |
 
-Adjust UI zoom from the Window/Appearance settings or with [keybindings](keybindings.md). Zoom changes made via keybindings apply immediately and auto-save, while preserving window dimensions and `appearance.font_size`. When higher zoom narrows the available space, Rorotify adjusts the displayed sidebar widths and grid column count, and displays the artist or owner beneath the title in list view.
-
-Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. Files are written via temporary file creation and atomic replacement, with Unix file permissions restricted to owner read/write.
-
-Static credentials (`soloist.api_key`, `spotify.client_id`) are managed in `~/.config/rorotify/credentials.toml`. The refreshed `spotify.session` is managed in `~/.local/state/rorotify/credentials.toml`, alongside the [playback queue](../playback/queue.md) (`queue.toml`) and [update check cache](updates.md) (`update.toml`) in the same state directory.
+UI zoom (`window.zoom`) can be adjusted from the Window/Appearance settings or with [keybindings](keybindings.md). Zoom changes made via keybindings apply immediately and auto-save while preserving window dimensions and `appearance.font_size`. When higher zoom narrows the available space, Rorotify adjusts the displayed sidebar widths and grid column count, and displays the artist or owner beneath the title in list view.
 
 ## Themes (`themes.toml`)
 

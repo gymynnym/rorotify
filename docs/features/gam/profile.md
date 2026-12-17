@@ -10,11 +10,11 @@ The feature name is fixed as `Gam` in both the UI (preserving capitalization) an
 | `username` | User-configured display name. Falls back to the Spotify username when left empty. |
 | `avatar` | User-configured profile image (HTTPS image URL or PNG/JPEG data URI). When left empty, displays a default avatar showing the first character of the display name. |
 
-Successful Spotify authentication and profile retrieval are required to enter the app. A custom Gam profile does not bypass this requirement. If profile retrieval succeeds but the Spotify account has no profile image, the default avatar is shown.
+## Local Settings and Storage Scope
 
-The user-configured display name and avatar can be stored as local user settings. Participant IDs, participant signing private keys, and per-group profile replicas are never persisted. Profiles shared by other participants are never written to local user settings.
+Successful Spotify authentication and profile retrieval are required to enter the app; a custom Gam profile does not bypass this requirement. If profile retrieval succeeds but the Spotify account has no profile image, the default avatar is shown.
 
-`Edit Gam Profile` in the Gam dropdown is available regardless of host status or whether the user is currently in a group. Custom values are stored under `[gam.profile]` in `config.toml`. If `username` is empty, the Spotify username is used; if `avatar` is empty, the first character of the display name is rendered without an image. Updating the profile while in a group submits the self-profile update through the shared state commit flow.
+`Edit Gam Profile` in the Gam dropdown is available regardless of host status or whether you are in a group. Custom values are stored under `[gam.profile]` in `config.toml`; updating the profile while in a group submits the self-profile update through the shared state commit flow.
 
 ```toml
 [gam.profile]
@@ -22,6 +22,10 @@ username = ""
 avatar = ""
 ```
 
+Only your own display name and avatar are stored locally. Participant IDs, participant signing private keys, and other participants' profile replicas are never persisted to local settings or disk.
+
+## Authentication and Synchronization
+
 The participant ID is not an authentication secret; message senders are authenticated via the ephemeral signing key bound to the ID rather than display name or avatar. See [Identifiers and Secrets](security.md#identifiers-and-secrets) and [Join Errors](invitation.md#join-errors) for ID collision handling.
 
-Profile data is encrypted with MLS and sent to participants. If a joining participant's profile arrives before the server's commit notification after the host requests join approval, it is buffered temporarily. The profile update is processed only after the participant appears in the committed roster and is discarded if the join is cancelled. Spotify account IDs, access tokens, and refresh tokens are never sent to Gam participants. Custom profile changes may only be requested by the participant themselves; no participant can modify another participant's profile.
+Profile data is encrypted with MLS and shared over P2P. If a joining participant's profile arrives before the server's commit notification after the host requests join approval, it is buffered temporarily, processed only after the participant appears in the committed roster, and discarded if the join is cancelled. Spotify account IDs, access tokens, and refresh tokens are never sent to Gam participants. Custom profile changes may only be requested by the participant themselves; no participant can modify another participant's profile.
