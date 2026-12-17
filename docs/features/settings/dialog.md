@@ -11,4 +11,4 @@ Open the Settings dialog using the settings button on the right side of the top 
 - **Gam**: `gam`
 - **Updates**: `updates` settings, version check, and [in-app client updates](updates.md)
 
-Saving writes the settings to `config.toml` and applies them to the UI. Device switching and Soloist installation start immediately when clicked and continue even if the Settings dialog is closed. See [Configuration Files](config-files.md) for all keys and live reload behavior.
+Saving writes the settings to `config.toml` and applies changes to the UI after the file write succeeds; Cancel and `Escape` discard edits. Device switching and Soloist installation start immediately when clicked and continue even if the Settings dialog is closed. See [Configuration Files](config-files.md) for all keys and live reload behavior.

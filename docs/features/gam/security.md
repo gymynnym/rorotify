@@ -43,7 +43,7 @@ Participant joins and departures are applied to MLS to advance the cryptographic
 - Participant signatures used in coordination—such as host transfer and receipt acknowledgments—also use ML-DSA-44.
 - Messages are bound to the group, membership version, host epoch, and state revision to detect replays and reuse of messages from prior groups.
 - Joins and membership changes are verified by the host and participants. Simply seeing an ID added to the server's list is never sufficient to trust a peer as an MLS participant.
-- Departures are grounded in either the participant's own request or connection expiration records. Forced kicks and access bans are not exposed to users.
+- Departures are grounded in either the participant's own request or connection expiration records.
 - Per-group keys, queues, and other participants' profiles are kept solely in client memory and cleared upon departure or group teardown.
 - Invite secrets, private keys, intermediate key exchange values, plaintext queues, and plaintext profiles are never written to logs, error messages, or telemetry events.
 - Persisting Gam cryptographic state to disk or enabling debug flags in cryptographic libraries that print secrets is prohibited.

@@ -2,7 +2,7 @@
 
 [🇺🇸 English](queue.md) / [🇰🇷 한국어](queue.ko-KR.md)
 
-Rorotify가 대기열을 독립적으로 관리한다. Spotify와 Soloist의 기존 대기열을 조회하거나 가져오지 않는다. 외부 기기를 선택하거나 외부 기기에서 재생할 때는 `playback.external_device_queue` 설정에 따라 현재 곡과 예정 대기열(기본값) 또는 현재 곡만 외부 기기로 전송한다.
+Rorotify가 대기열을 독립적으로 관리한다. Spotify와 Soloist의 기존 대기열을 조회하거나 가져오지 않는다.
 
 - 각 항목에 고유 ID를 부여해 같은 곡을 여러 번 추가해도 개별 항목으로 처리한다.
 - 라이브러리의 상세 곡 목록과 곡 검색 결과에서 재생하거나 대기열 끝에 추가한다. 지금 재생은 기존 대기 곡을 유지한다.
@@ -20,6 +20,6 @@ Rorotify가 대기열을 독립적으로 관리한다. Spotify와 Soloist의 기
 
 형식이나 대기열 항목이 손상되면 오류를 표시하며 원본을 덮어쓰지 않는다. 저장 시 임시 파일을 완성한 뒤 교체한다.
 
-실제 재생은 Soloist의 한 곡 재생 모드를 사용한다. 곡이 자연 종료되면 Rorotify가 다음 항목을 선택해 새 재생을 시작한다. 조기 종료나 재생 실패는 다음 항목으로 넘어가지 않고 오류를 표시한다. 반복 안 함 상태에서 마지막 곡이 끝나면 정지한다. 프로세스 전환이 있으므로 무간격 재생은 보장하지 않는다. [Soloist 한 곡 재생 모드](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
+실제 로컬 재생은 [Soloist 한 곡 재생 모드](../integration/soloist.ko-KR.md#실행과-종료)를 사용한다. 곡이 자연 종료되면 Rorotify가 다음 항목을 선택해 새 재생을 시작하며, 조기 종료나 재생 실패 시 다음 항목으로 넘어가지 않고 오류를 표시한다. 프로세스 전환이 있으므로 무간격 재생은 보장하지 않는다. [Soloist 한 곡 재생 모드](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
 
 자체 대기열은 기본적으로 이 컴퓨터에서 재생하며, 재생 중에도 상태 바나 설정의 `재생` 탭에서 다른 Spotify Connect 기기를 바로 선택해 현재 곡(설정에 따라 예정 대기열 포함)과 재생 위치를 넘길 수 있다. 자세한 전환 동작은 [재생 기기 선택](device-selection.ko-KR.md)을 참고한다.

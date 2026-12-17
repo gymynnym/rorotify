@@ -2,13 +2,13 @@
 
 [🇺🇸 English](invitation.md) / [🇰🇷 한국어](invitation.ko-KR.md)
 
-그룹 생성자는 자신의 클라이언트에서 `group_id`와 `invite_secret`을 각각 생성한다. 그룹 ID는 32자 Nano ID이며 초대 비밀은 별도로 생성한 암호학적 난수 32바이트다. 그룹 ID는 서버 조회용이고 참여 자격은 초대 비밀과 인증된 키 교환으로 검증한다. [비밀 관리](security.ko-KR.md)
+그룹 생성자는 자신의 클라이언트에서 `group_id`와 `invite_secret`을 각각 생성한다([식별자와 비밀](security.ko-KR.md#식별자와-비밀)). 그룹 ID는 서버 조회용이고 참여 자격은 초대 비밀과 인증된 키 교환으로 검증한다.
 
 참가자는 URL을 열거나 QR 코드를 스캔해 같은 초대 정보를 전달받는다. URL과 QR에는 그룹 ID와 초대 비밀을 함께 포함한다. 그룹 ID만 입력해서는 참여할 수 없지만 별도의 비밀번호 입력은 요구하지 않는다.
 
 초대 비밀은 서버 요청의 경로와 query에 포함하지 않는다. 초대 링크에서 fragment를 사용하면 HTTP 자원 조회에 자동 전송되지 않으므로 클라이언트에서 추출해 처리한다. fragment에 포함했다는 이유로 로그와 클립보드에 기록해도 안전하다고 취급하지 않는다. [URI fragment](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5)
 
-앱 초대 URI의 형식은 다음과 같다. `<group_id>`는 32자 Nano ID이며 `<invite_secret>`은 32바이트 비밀의 패딩 없는 base64url 표현이다. URL 복사와 QR 생성 모두 동일한 URI를 사용한다.
+앱 초대 URI의 형식은 다음과 같으며 `<invite_secret>`은 패딩 없는 base64url로 인코딩한다. URL 복사와 QR 생성 모두 동일한 URI를 사용한다.
 
 ```text
 rorotify://gam/<group_id>#invite=<invite_secret>
@@ -28,7 +28,7 @@ rorotify://gam/<group_id>#invite=<invite_secret>
 
 가입이 완료되기 전에는 정식 참가자로 확정하지 않는다. 동시에 참여 요청이 도착해도 호스트를 포함한 정원 5명을 초과하지 않도록 서버에서 확정 절차를 직렬화한다. 가입 검증 중 예약은 만료와 정리 규칙을 적용한다.
 
-호스트 위임과 자동 승계 후에도 같은 그룹 ID와 초대 정보를 유지한다. 초대 정보를 보유한 참가자는 퇴장 후에도 다시 참여할 수 있다. 재참여 시 입장 순서는 FIFO 마지막으로 변경한다.
+호스트 위임과 자동 승계 후에도 같은 그룹 ID와 초대 정보를 유지한다. 초대 정보를 보유한 참가자는 퇴장 후에도 다시 참여할 수 있으며, 재참여 시 FIFO 순서 규칙은 [연결 상태](connection.ko-KR.md#연결-상태)를 따른다.
 
 ## 참가 오류
 

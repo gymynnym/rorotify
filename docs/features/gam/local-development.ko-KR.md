@@ -28,15 +28,11 @@ GAM_ALLOW_PRIVATE_PEERS=true ./target/rorotify-server
 
 ## 클라이언트 연결
 
-`config.toml`에 다음 설정을 적용한다. 이름을 비우면 인증한 Spotify 사용자 이름을 적용하고, `avatar`를 비우면 표시 이름의 첫 글자 아바타를 사용한다. `avatar`는 HTTPS 이미지 URL 또는 PNG/JPEG data URI를 허용한다. 프로필은 Gam 드롭다운에서 그룹 참여 전에도 저장하고 참여 중 변경하면 현재 그룹에도 반영한다. 서버 주소는 다음 Gam 참여부터 적용한다.
+`config.toml`에 로컬 서버 주소를 지정한다. 서버 주소 변경은 다음 Gam 참여부터 적용한다. 선택적 표시 이름과 아바타 설정은 [참가자 프로필](profile.ko-KR.md)을 참고한다.
 
 ```toml
 [gam]
 server_url = "ws://127.0.0.1:8787/v1/connect"
-
-[gam.profile]
-username = ""
-avatar = ""
 ```
 
 ```sh

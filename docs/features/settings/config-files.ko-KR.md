@@ -51,7 +51,7 @@
 
 화면 배율은 설정의 창/화면 탭이나 [단축키](keybindings.ko-KR.md)로 조절한다. 단축키로 변경한 배율은 즉시 적용하고 자동 저장한다. 창 크기와 `appearance.font_size` 값은 유지한다. 배율을 높여 표시 공간이 좁아지면 사이드바의 표시 너비와 그리드 열 수를 조절하고, 목록에서는 가수나 소유자를 제목 아래에 표시한다.
 
-설정 화면의 저장 버튼은 파일 저장 성공 후 변경 사항을 적용한다. 취소와 Escape는 수정 사항을 폐기한다. 목록 종류, 보기 방식, 사이드바 접힘과 창 위치는 직접 조작할 때 자동 저장한다. 파일은 임시 파일 작성과 교체로 저장하며 Unix 파일 권한은 소유자 읽기/쓰기로 제한한다.
+목록 종류, 보기 방식, 사이드바 접힘과 창 위치는 직접 조작할 때 자동 저장한다. 파일은 임시 파일 작성과 교체로 저장하며 Unix 파일 권한은 소유자 읽기/쓰기로 제한한다.
 
 정적 인증 설정(`soloist.api_key`, `spotify.client_id`)은 `~/.config/rorotify/credentials.toml`에서 관리한다. 갱신되는 `spotify.session`은 `~/.local/state/rorotify/credentials.toml`에서 관리하며 [재생 대기열](../playback/queue.ko-KR.md)(`queue.toml`)과 [업데이트 확인 캐시](updates.ko-KR.md)(`update.toml`)도 같은 상태 디렉터리에 함께 저장한다.
 

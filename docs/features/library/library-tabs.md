@@ -10,7 +10,7 @@ The sidebar list remains visible when you navigate to detail or search views. Co
 
 When collapsing, expanding, or resizing the sidebar changes the main grid's column count and card height, the scroll position is adjusted relative to the vertical position of the visible cursor item. If the cursor item is off-screen or no item is selected, adjustment uses the first visible item instead. When collapsing, expanding, or zooming changes the row height of the left sidebar list, each tab scales its scroll offset proportionally so the same items stay at the top. At the start and end of the list, scrolling is clamped to the scrollable range.
 
-In the main view as well, scrolling or moving the cursor near the end of the list seamlessly loads the next items. The top Back and Forward buttons and the mouse side Back/Forward buttons (always enabled as built-in behavior, independent of `keybindings.toml`) navigate through visit history across list, detail, and search views. In the main view, press `Shift+←` or `Shift+K` to go back and `Shift+→` or `Shift+J` to go forward. Loading additional pages does not add entries to navigation history.
+In the main view as well, scrolling or moving the cursor near the end of the list seamlessly loads the next items. The top Back and Forward buttons, mouse side Back/Forward buttons, and [keyboard navigation shortcuts](../settings/keybindings.md) navigate through visit history across list, detail, and search views. Loading additional pages does not add entries to navigation history.
 
 When you open an album or playlist from the main list and navigate back, both grid and table views restore the previous scroll position and place the cursor on the opened item. If the window size or view mode changed, the list scrolls so that item is visible. Only the fetched results of the most recently opened source list are retained, and signing in again clears the retained results.
 
@@ -20,6 +20,6 @@ The existing list stays visible while refreshing. If the selected item moved to 
 
 If the total item count changes or the same ID appears again while loading the next page, the list is reloaded from the beginning. If the list changes again during reload or the request fails, the existing list is kept so you can retry.
 
-Library queries run on a worker thread separate from playback processing and fetch results page by page. Loading, empty, and error states are handled distinctly; failed queries can be retried, and stale responses arriving after navigating to another view are ignored. Browsing lists never modifies the playback queue, while track play and enqueue actions connect to the [Rorotify local queue](../playback/queue.md).
+Library queries run on a worker thread separate from playback processing and fetch results page by page. Loading, empty, and error states are handled distinctly; failed queries can be retried, and stale responses arriving after navigating to another view are ignored. Browsing lists never modifies the playback queue.
 
-Fetching albums and liked songs requires the `user-library-read` scope. Private and collaborative playlists use `playlist-read-private` and `playlist-read-collaborative`. Authentication uses the session from [Spotify Web API integration](../integration/spotify-web-api.md).
+Authentication and required OAuth scopes follow [Spotify Web API integration](../integration/spotify-web-api.md#authorization-scopes).

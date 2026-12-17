@@ -2,13 +2,13 @@
 
 [🇺🇸 English](invitation.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](invitation.ko-KR.md)
 
-The group creator independently generates `group_id` and `invite_secret` on their client. `group_id` is a 32-character Nano ID, and `invite_secret` is a separately generated 32-byte cryptographically secure random value. The group ID is used for server lookup, while join eligibility is verified using the invite secret and an authenticated key exchange. [Secret Management](security.md)
+The group creator independently generates `group_id` and `invite_secret` on their client (see [Identifiers and Secrets](security.md#identifiers-and-secrets)). The group ID is used for server lookup, while join eligibility is verified using the invite secret and an authenticated key exchange.
 
 Participants receive the same invite information by opening a URL or scanning a QR code. Both the URL and QR code contain the group ID and invite secret together. Entering only the group ID is not sufficient to join, yet no separate password prompt is required.
 
 The invite secret is never placed in the path or query of server requests. Placing it in the invite link fragment prevents automatic transmission during HTTP resource requests so the client can extract and process it locally. However, placing it in the fragment does not make it safe to write to logs or leave unprotected on the clipboard. [URI fragment](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5)
 
-The app invite URI uses the following format, where `<group_id>` is a 32-character Nano ID and `<invite_secret>` is the unpadded base64url encoding of the 32-byte secret. Both URL copy and QR generation use the exact same URI.
+The app invite URI uses the following format, encoding `<invite_secret>` as unpadded base64url. Both URL copy and QR generation use the exact same URI.
 
 ```text
 rorotify://gam/<group_id>#invite=<invite_secret>
@@ -28,7 +28,7 @@ Pressing the close button or `Esc` in the participants dialog while waiting for 
 
 A user is not finalized as a full participant until the join completes. The server serializes commit steps so that even concurrent join requests never exceed the 5-participant capacity (including the host). Pending reservations during join verification are subject to expiration and cleanup rules.
 
-The group ID and invite details remain valid across host transfers and automatic successions. Anyone holding the invite details can rejoin after leaving; upon rejoining, their join order moves to the end of the FIFO queue.
+The group ID and invite details remain valid across host transfers and automatic successions. Anyone holding the invite details can rejoin after leaving (see [Connection States](connection.md#connection-states) for FIFO join order handling).
 
 ## Join Errors
 

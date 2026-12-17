@@ -2,7 +2,7 @@
 
 [🇺🇸 English](queue.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](queue.ko-KR.md)
 
-Rorotify manages the playback queue independently. It does not query or import existing queues from Spotify or Soloist. When switching to or playing on an external device, Rorotify sends either the current track with the upcoming queue (default) or only the current track, according to `playback.external_device_queue`.
+Rorotify manages the playback queue independently. It does not query or import existing queues from Spotify or Soloist.
 
 - Each entry receives a unique ID so adding the same track multiple times handles each occurrence as a separate entry.
 - Play tracks immediately or append them to the end of the queue from library track lists and track search results. Play now preserves existing upcoming tracks.
@@ -20,6 +20,6 @@ While running, the local queue is managed in memory. Whenever entries, the selec
 
 If the file format or queue entries are corrupted, an error is shown without overwriting the original file. Saves write to a temporary file first and replace the target atomically.
 
-Actual local playback uses Soloist's single-track mode. When a track ends naturally, Rorotify selects the next entry and starts a new playback session. Early termination or playback failure displays an error without advancing to the next entry. With repeat off, playback stops after the last track ends. Because tracks transition across playback starts, gapless playback is not guaranteed. [Soloist Single-Track Mode](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
+Actual local playback uses [Soloist single-track mode](../integration/soloist.md#launch-and-shutdown). When a track ends naturally, Rorotify selects the next entry and starts a new playback session; early termination or playback failure displays an error without advancing to the next entry. Because tracks transition across playback starts, gapless playback is not guaranteed. [Soloist Single-Track Mode](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
 
 The local queue plays on this computer by default, and even during playback you can select another Spotify Connect device from the status bar or the `Playback` tab in Settings to hand over the current track (and upcoming queue, depending on settings) and playback position. See [Device Selection](device-selection.md) for transfer details.

@@ -8,7 +8,7 @@ The feature name is fixed as `Gam` in both the UI (preserving capitalization) an
 | --- | --- |
 | `id` | A 32-character Nano ID generated at client startup. Persists for the duration of the run and is regenerated on relaunch. |
 | `username` | User-configured display name. Falls back to the Spotify username when left empty. |
-| `avatar` | User-configured profile image. When left empty, displays a default avatar showing the first character of the display name. |
+| `avatar` | User-configured profile image (HTTPS image URL or PNG/JPEG data URI). When left empty, displays a default avatar showing the first character of the display name. |
 
 Successful Spotify authentication and profile retrieval are required to enter the app. A custom Gam profile does not bypass this requirement. If profile retrieval succeeds but the Spotify account has no profile image, the default avatar is shown.
 
@@ -22,8 +22,6 @@ username = ""
 avatar = ""
 ```
 
-The participant ID is not an authentication secret. An ephemeral ML-DSA-44 signing public key generated on each launch is bound to the ID, and message senders are verified against the authenticated participant list. Permissions are never determined by display name or avatar. [Secrets and Authentication Keys](security.md)
-
-If an active group already contains the same ID, joining is rejected without revealing the collision, returning the same error as a non-existent group. [Join Errors](invitation.md)
+The participant ID is not an authentication secret; message senders are authenticated via the ephemeral signing key bound to the ID rather than display name or avatar. See [Identifiers and Secrets](security.md#identifiers-and-secrets) and [Join Errors](invitation.md#join-errors) for ID collision handling.
 
 Profile data is encrypted with MLS and sent to participants. If a joining participant's profile arrives before the server's commit notification after the host requests join approval, it is buffered temporarily. The profile update is processed only after the participant appears in the committed roster and is discarded if the join is cancelled. Spotify account IDs, access tokens, and refresh tokens are never sent to Gam participants. Custom profile changes may only be requested by the participant themselves; no participant can modify another participant's profile.

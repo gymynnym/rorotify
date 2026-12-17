@@ -8,7 +8,7 @@ The group creator starts as the initial host. The host determines the ordering o
 
 Participant order is managed by the server-committed join order rather than by clients' local clocks. When the host leaves, the remaining participant who joined earliest becomes the automatic succession candidate.
 
-Manual transfer does not alter participants' join order. If the former host stays in the group, they become a member, and subsequent automatic successions continue to follow the join order across all remaining participants. Recovering within the reconnection grace period preserves order, while rejoining after confirmed departure places the participant at the end of the FIFO queue.
+Manual transfer does not alter participants' join order. If the former host stays in the group, they become a member, and subsequent automatic successions continue to follow the join order across all remaining participants. Reconnection and rejoin order rules follow [Connection States](connection.md#connection-states).
 
 ## Manual Transfer
 
@@ -39,4 +39,4 @@ During succession, controls are shown in a waiting state. Playback is never rest
 
 Committed changes must have completed [all-participant receipt acknowledgments](shared-queue.md). The server's commit log and the remaining participants' in-memory replicas are used together to determine changes immediately preceding host termination. Any request interrupted before an approval response is never treated as succeeded.
 
-While the server does not decrypt content, it is the trusted coordinator for host selection and commit ordering. Participants do not independently declare a new host while the server is unavailable. If in-memory state is lost due to a server restart or all participants exiting, the group is not recovered.
+Participants do not independently declare a new host while the server is unavailable; see [Server Role](connection.md#server-role) for server coordination and group lifetime boundaries.

@@ -2,7 +2,7 @@
 
 [🇺🇸 English](spotify-web-api.md) / [🇰🇷 한국어](spotify-web-api.ko-KR.md)
 
-`~/.config/rorotify/credentials.toml`의 `spotify.client_id`와 `~/.local/state/rorotify/credentials.toml`의 `spotify.session`을 사용한다. 세션의 `client_id`가 있으면 해당 값을 우선한다. 앱 실행 시 `~/.config/rorotify/credentials.toml`의 형식이 잘못되었거나 키가 비어 있거나 유효한 형식에 맞지 않으면 인증 정보 입력 폼을 먼저 표시해 저장한 뒤 로그인 절차를 진행한다.
+`~/.config/rorotify/credentials.toml`의 `spotify.client_id`와 `~/.local/state/rorotify/credentials.toml`의 `spotify.session`을 사용한다. 세션의 `client_id`가 있으면 해당 값을 우선한다. 앱 시작 시 인증 파일 검증과 초기 입력 폼 동작은 [설정 파일](../settings/config-files.ko-KR.md)을 따른다.
 
 - 저장된 세션이 없으면 인증 화면의 **Spotify로 로그인** 버튼으로 브라우저 PKCE 인증을 시작한다. 로컬 콜백 서버는 `http://127.0.0.1:43821/callback`부터 다음 포트를 순차적으로 시도해 비어 있는 포트를 열고(범위가 모두 사용 중이면 OS가 할당한 임시 루프백 포트로 대체), 인증 코드를 토큰으로 교환해 `~/.local/state/rorotify/credentials.toml`에 자동 저장한다. Spotify PKCE는 동적 루프백 포트를 허용하므로 Spotify Developer Dashboard에는 `http://127.0.0.1:<port>/callback` 형식의 어떤 포트를 등록해도 동작한다.
 - `access_token`, `refresh_token`, `expiry`로 인증하고 만료되거나 인증이 거부되면 토큰을 갱신한다.
@@ -17,4 +17,4 @@
 [Spotify PKCE 인증](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow)에서 사용할 기능에 맞춰 [권한](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes)을 요청한다. 인증 요청의 `scope` 값은 공백으로 구분한다.
 
 - 재생 상태와 기기 조회에는 `user-read-playback-state`, [재생 제어](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback)에는 `user-modify-playback-state`와 Spotify Premium이 필요하다.
-- 저장한 앨범 조회에는 `user-library-read`, 비공개 플레이리스트 조회에는 `playlist-read-private`이 필요하다. 공동 편집 플레이리스트도 조회하려면 `playlist-read-collaborative`를 추가한다.
+- 저장한 앨범과 좋아요 표시한 곡 조회에는 `user-library-read`, 비공개 플레이리스트 조회에는 `playlist-read-private`이 필요하다. 공동 편집 플레이리스트도 조회하려면 `playlist-read-collaborative`를 추가한다.

@@ -51,7 +51,7 @@ Window coordinates `window.x` and `window.y` are used on the next window restora
 
 Adjust UI zoom from the Window/Appearance settings or with [keybindings](keybindings.md). Zoom changes made via keybindings apply immediately and auto-save, while preserving window dimensions and `appearance.font_size`. When higher zoom narrows the available space, Rorotify adjusts the displayed sidebar widths and grid column count, and displays the artist or owner beneath the title in list view.
 
-The Save button in the Settings dialog applies changes after the file is written successfully. Cancel and `Escape` discard edits. Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. Files are written via temporary file creation and atomic replacement, with Unix file permissions restricted to owner read/write.
+Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. Files are written via temporary file creation and atomic replacement, with Unix file permissions restricted to owner read/write.
 
 Static credentials (`soloist.api_key`, `spotify.client_id`) are managed in `~/.config/rorotify/credentials.toml`. The refreshed `spotify.session` is managed in `~/.local/state/rorotify/credentials.toml`, alongside the [playback queue](../playback/queue.md) (`queue.toml`) and [update check cache](updates.md) (`update.toml`) in the same state directory.
 

@@ -28,15 +28,11 @@ Allow private-network relaying as shown above only for local testing. When testi
 
 ## Connecting the Client
 
-Apply the following settings in `config.toml`. Leaving `username` empty uses the authenticated Spotify display name, and leaving `avatar` empty uses an initial-letter avatar derived from the display name. `avatar` accepts an HTTPS image URL or a PNG/JPEG data URI. Profiles can be saved from the Gam dropdown even before joining a group; changing the profile while in a group also updates the active session. Changes to the server URL take effect starting from the next Gam session.
+Point `config.toml` to the local server URL. Changes to the server URL take effect starting from the next Gam session. Optional display name and avatar settings are described in [Participant Profile](profile.md).
 
 ```toml
 [gam]
 server_url = "ws://127.0.0.1:8787/v1/connect"
-
-[gam.profile]
-username = ""
-avatar = ""
 ```
 
 ```sh

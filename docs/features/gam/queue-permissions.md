@@ -24,4 +24,4 @@ Host transfer changes only roles while preserving each participant's member perm
 
 Only the current host can request permission changes or host transfers. Permission updates are synchronized as committed state, and late-arriving requests are re-validated against the current permissions. Disabling buttons in the UI is never a substitute for enforcement; the host verifies the authenticated participant ID, signature, and current state.
 
-Volume, mute, and local output device are local settings on each participant's device and are not governed by shared control permissions. Profile updates are permitted only for oneself. No permissions or APIs exist for forcibly kicking another participant or banning future joins.
+Per-device [local settings](playback-sync.md#local-settings) are not governed by shared control permissions. Profile updates are permitted only for oneself. No permissions or APIs exist for forcibly kicking another participant or banning future joins.
