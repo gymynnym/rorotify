@@ -1,6 +1,6 @@
 use crate::app::motion::{Action, feedback};
 use crate::appearance::ui_size;
-use gpui::{SharedString, Styled};
+use gpui::{ElementId, SharedString, Styled};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     Sizable,
@@ -8,7 +8,7 @@ use gpui_kit::component::{
 };
 
 pub(crate) fn icon_button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     icon: IconName,
     label: impl Into<SharedString>,
 ) -> Action {
@@ -23,6 +23,31 @@ pub(crate) fn icon_button(
     )
     .tooltip(label)
     .icon(icon)
+}
+
+pub(crate) fn toggle_icon_button(
+    id: impl Into<ElementId>,
+    active: bool,
+    outline_icon: IconName,
+    filled_path: &'static str,
+    off_icon: IconName,
+    label: impl Into<SharedString>,
+) -> Action {
+    let label = label.into();
+    let action = feedback(
+        Button::new(id)
+            .ghost()
+            .small()
+            .size(ui_size(28.))
+            .p_0()
+            .accessibility_label(label.clone()),
+    )
+    .tooltip(label);
+    if active {
+        action.icon_path(filled_path).hover_icon(off_icon)
+    } else {
+        action.icon(outline_icon).hover_icon_path(filled_path)
+    }
 }
 
 pub(crate) fn sidebar_logo_button(

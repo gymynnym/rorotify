@@ -5,6 +5,7 @@ use std::borrow::Cow;
 pub const BRAND_MARK_PATH: &str = "brand/mark.svg";
 pub const PLAY_FILLED_PATH: &str = "icons/play-filled.svg";
 pub const PAUSE_FILLED_PATH: &str = "icons/pause-filled.svg";
+pub const HEART_FILLED_PATH: &str = "icons/heart-filled.svg";
 const BRAND_MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/mark.svg");
 #[cfg(any(target_os = "macos", test))]
 const MACOS_APP_ICON: &[u8] = include_bytes!("../../../assets/brand/rorotify.icns");
@@ -89,6 +90,7 @@ icon_assets!(
         Copy,
         FastForward,
         Heart,
+        HeartOff,
         Image,
         LayoutGrid,
         Link,
@@ -127,6 +129,7 @@ impl AssetSource for Assets {
             BRAND_MARK_PATH => Some(BRAND_MARK_SVG),
             PLAY_FILLED_PATH => Some(include_bytes!("../../../assets/icons/play-filled.svg")),
             PAUSE_FILLED_PATH => Some(include_bytes!("../../../assets/icons/pause-filled.svg")),
+            HEART_FILLED_PATH => Some(include_bytes!("../../../assets/icons/heart-filled.svg")),
             _ => None,
         };
         if let Some(bytes) = embedded {
@@ -145,7 +148,11 @@ impl AssetSource for Assets {
             paths.push(BRAND_MARK_PATH.into());
         }
         if path.is_empty() || path == "icons" {
-            paths.extend([PLAY_FILLED_PATH.into(), PAUSE_FILLED_PATH.into()]);
+            paths.extend([
+                PLAY_FILLED_PATH.into(),
+                PAUSE_FILLED_PATH.into(),
+                HEART_FILLED_PATH.into(),
+            ]);
         }
         paths.sort();
         paths.dedup();
@@ -221,6 +228,7 @@ mod tests {
             IconName::EyeOff,
             IconName::FastForward,
             IconName::Heart,
+            IconName::HeartOff,
             IconName::Info,
             IconName::ListMinus,
             IconName::ListMusic,

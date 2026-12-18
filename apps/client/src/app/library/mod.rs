@@ -7,6 +7,7 @@ mod keyboard;
 mod layout;
 mod navigation;
 mod refresh;
+mod saved;
 mod scrolling;
 mod search;
 mod sidebar;
@@ -15,7 +16,7 @@ mod table;
 use gpui::{Entity, Subscription, Task, UniformListScrollHandle};
 use rust_i18n::t;
 
-use crate::integration::catalog::{CatalogConnection, Location, Page};
+use crate::integration::catalog::{CatalogConnection, LibraryWorker, Location, Page};
 use gpui_kit::component::input::InputState;
 use navigation::Navigation;
 
@@ -78,6 +79,9 @@ pub(super) struct Library {
     _submit: Subscription,
     search_delay: Option<Task<()>>,
     album_lookup: Option<Task<()>>,
+    saved: saved::SavedState,
+    mutation_worker: LibraryWorker,
+    _mutation_events: Task<()>,
 }
 
 impl Library {

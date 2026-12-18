@@ -6,4 +6,4 @@ pub(in crate::app) mod loading;
 
 pub(super) use artwork::artwork;
 pub(super) use dialog::dialog;
-pub(super) use icon_button::{icon_button, sidebar_logo_button};
+pub(super) use icon_button::{icon_button, sidebar_logo_button, toggle_icon_button};

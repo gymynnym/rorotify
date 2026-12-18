@@ -51,6 +51,7 @@ pub(super) enum Target {
     Clear,
     Entry(u64),
     Album,
+    LikeTrack,
     Shuffle,
     Previous,
     Play,
@@ -69,7 +70,9 @@ impl Target {
         match self {
             Home | Explore | Albums | Playlists | Saved(_) | RetryShelf => Section::Library,
             Clear | Entry(_) => Section::Queue,
-            Album | Shuffle | Previous | Play | Next | Repeat | Seek | Volume => Section::Playback,
+            Album | LikeTrack | Shuffle | Previous | Play | Next | Repeat | Seek | Volume => {
+                Section::Playback
+            }
             Gam | Settings => Section::Title,
             Devices | CancelLoad => Section::Status,
             _ => Section::Main,

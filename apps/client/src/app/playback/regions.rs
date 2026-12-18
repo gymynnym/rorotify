@@ -57,17 +57,17 @@ impl Render for Player {
         self.client
             .update(cx, |client, cx| {
                 client.sync_playback_sliders(window, cx);
+                client.library.ensure_track_saved_status(
+                    client
+                        .playback
+                        .state
+                        .track
+                        .as_ref()
+                        .map(|track| track.uri.as_str()),
+                );
                 v_flex()
                     .flex_shrink_0()
-                    .child(super::render(
-                        &client.playback,
-                        &client.cursor,
-                        &client.seek_slider,
-                        client.seeking,
-                        &client.volume_slider,
-                        client.config.value.playback.progress_bar_size,
-                        cx,
-                    ))
+                    .child(super::render(client, cx))
                     .child(client.status_bar(cx))
             })
             .unwrap_or_else(|_| div())

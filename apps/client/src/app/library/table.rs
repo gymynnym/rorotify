@@ -102,7 +102,7 @@ pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) ->
                         ),
                 )
                 .when(tracks || overview, |header| {
-                    header.child(div().w(ui_size(52.)))
+                    header.child(div().w(ui_size(92.)))
                 }),
         )
         .child(
@@ -353,17 +353,22 @@ fn row(
             |row, song| {
                 let play = song.clone();
                 let enabled = available && library.collection_action.is_none() && !song.unavailable;
-                row.child(super::actions::song_controls(song, enabled, cx).w(ui_size(52.)))
-                    .on_click(cx.listener(move |client, event: &gpui::ClickEvent, _, cx| {
+                row.child(
+                    super::actions::song_controls(library, song, index, enabled, cx)
+                        .w(ui_size(92.)),
+                )
+                .on_click(cx.listener(
+                    move |client, event: &gpui::ClickEvent, _, cx| {
                         if enabled && event.click_count() == 2 {
                             client.library_song(&play, super::actions::QueueAction::Play, cx);
                         }
-                    }))
+                    },
+                ))
             },
         )
         .when(
             library.navigation.location.is_overview() && matches!(item, Item::Collection(_)),
-            |row| row.child(div().w(ui_size(52.))),
+            |row| row.child(div().w(ui_size(92.))),
         )
         .when_some(target, |row, target| {
             row.cursor_pointer()

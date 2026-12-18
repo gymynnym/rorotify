@@ -6,8 +6,11 @@ use rust_i18n::t;
 use std::time::Duration;
 
 use crate::{
-    app::{Client, components::icon_button},
-    integration::catalog::{Collection, CollectionTracks, Location, Song},
+    app::{
+        Client,
+        components::{icon_button, toggle_icon_button},
+    },
+    integration::catalog::{Collection, CollectionTracks, Location, Song, is_valid_library_uri},
 };
 
 const NOTICE_AUTO_DISMISS: Duration = Duration::from_secs(4);
@@ -31,7 +34,7 @@ pub(super) struct PendingCollection {
 }
 
 impl Client {
-    fn set_library_notice(
+    pub(super) fn set_library_notice(
         &mut self,
         notice: ActionNotice,
         auto_clear: bool,
@@ -198,15 +201,46 @@ impl Client {
     }
 }
 
-pub(super) fn song_controls(song: &Song, enabled: bool, cx: &mut Context<Client>) -> Div {
+pub(super) fn song_controls(
+    library: &super::Library,
+    song: &Song,
+    index: usize,
+    enabled: bool,
+    cx: &mut Context<Client>,
+) -> Div {
     let play = song.clone();
     let enqueue = song.clone();
+    let uri = song.track.uri.clone();
+    let likeable = !song.unavailable && is_valid_library_uri(&uri);
+    let liked = likeable && library.is_track_liked(&uri);
+    let like_busy = likeable && library.is_saved_busy(&uri);
+    let like_label = if liked {
+        t!("library.unlike_track")
+    } else {
+        t!("library.like_track")
+    }
+    .into_owned();
     h_flex()
         .flex_shrink_0()
         .gap_1()
         .child(
+            toggle_icon_button(
+                ("library-like-song", index),
+                liked,
+                IconName::Heart,
+                crate::assets::HEART_FILLED_PATH,
+                IconName::HeartOff,
+                like_label,
+            )
+            .disabled(!likeable || like_busy)
+            .on_click(cx.listener(move |client, _, _, cx| {
+                cx.stop_propagation();
+                client.toggle_track_liked(uri.clone(), cx);
+            })),
+        )
+        .child(
             icon_button(
-                "library-play-song",
+                ("library-play-song", index),
                 IconName::Play,
                 t!("library.play_now").into_owned(),
             )
@@ -218,7 +252,7 @@ pub(super) fn song_controls(song: &Song, enabled: bool, cx: &mut Context<Client>
         )
         .child(
             icon_button(
-                "library-enqueue-song",
+                ("library-enqueue-song", index),
                 IconName::Plus,
                 t!("library.enqueue").into_owned(),
             )

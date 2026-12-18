@@ -24,7 +24,7 @@ const DEFAULT_CALLBACK_PORT: u16 = 43821;
 const CALLBACK_PORT_ATTEMPTS: u16 = 10;
 const CALLBACK_PATH: &str = "/callback";
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
-pub const SCOPES: &str = "user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative";
+pub const SCOPES: &str = "user-read-playback-state user-modify-playback-state user-library-read user-library-modify playlist-read-private playlist-read-collaborative";
 
 pub struct PkceLogin {
     pub auth_url: String,

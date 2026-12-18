@@ -310,12 +310,16 @@ fn card(
             |card, song| {
                 let play = song.clone();
                 let enabled = available && library.collection_action.is_none() && !song.unavailable;
-                card.child(super::actions::song_controls(song, enabled, cx))
-                    .on_click(cx.listener(move |client, event: &gpui::ClickEvent, _, cx| {
+                card.child(super::actions::song_controls(
+                    library, song, index, enabled, cx,
+                ))
+                .on_click(cx.listener(
+                    move |client, event: &gpui::ClickEvent, _, cx| {
                         if enabled && event.click_count() == 2 {
                             client.library_song(&play, super::actions::QueueAction::Play, cx);
                         }
-                    }))
+                    },
+                ))
             },
         )
         .when_some(target, |card, target| {

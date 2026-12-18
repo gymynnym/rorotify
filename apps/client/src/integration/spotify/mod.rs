@@ -12,7 +12,9 @@ use serde_json::{Value, json};
 pub(crate) mod auth;
 mod backoff;
 mod catalog;
+mod library;
 mod track;
+pub(crate) use library::is_valid_library_uri;
 use rorotify_core::{Device, PlaybackState};
 
 static TOKEN_REFRESH: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -115,6 +117,9 @@ impl Spotify {
                 StatusCode::FORBIDDEN => {
                     if path.starts_with("me/player") {
                         bail!("{}", t!("integration.spotify.playback_forbidden"))
+                    }
+                    if method != Method::GET && path.starts_with("me/library") {
+                        bail!("{}", t!("integration.spotify.library_modify_forbidden"))
                     }
                     bail!("{}", t!("integration.spotify.read_forbidden"))
                 }

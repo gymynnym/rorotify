@@ -11,7 +11,9 @@ use crate::{
         Client,
         cursor::{Section, Target},
     },
-    integration::catalog::{CatalogConnection, CatalogEvent, Collection, Location, SearchKind},
+    integration::catalog::{
+        CatalogConnection, CatalogEvent, Collection, LibraryWorker, Location, SearchKind,
+    },
 };
 
 impl Library {
@@ -77,6 +79,7 @@ impl Library {
                                         ) {
                                             library.error = Some(error);
                                         }
+                                        library.sync_page_saved_tracks();
                                         library.request_artwork(cx);
                                     }
                                     Err(error) => client.library.error = Some(error),
@@ -103,6 +106,20 @@ impl Library {
                             }
                             _ => return,
                         }
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let (mutation_worker, mutation_events) = LibraryWorker::start();
+        let mutation_task = cx.spawn(async move |client, cx| {
+            while let Ok(event) = mutation_events.recv().await {
+                if client
+                    .update(cx, |client, cx| {
+                        client.apply_library_action_event(event, cx);
                         cx.notify();
                     })
                     .is_err()
@@ -142,6 +159,9 @@ impl Library {
             _submit: submit,
             search_delay: None,
             album_lookup: None,
+            saved: Default::default(),
+            mutation_worker,
+            _mutation_events: mutation_task,
         };
         library.load_shelf(tab);
         library
@@ -223,12 +243,15 @@ impl Library {
             self.shelves[self.sidebar_tab.index()].append_missing(&mut self.page);
             self.sync_saved_status();
         }
+        self.sync_page_saved_tracks();
         self.request_artwork(cx);
     }
 
     pub(in crate::app) fn reload_after_auth(&mut self, cx: &mut Context<Client>) {
         self.navigation.discard_lists();
         self.shelves = Default::default();
+        self.saved.clear();
+        self.mutation_worker.invalidate();
         self.connection.invalidate_cache();
         self.shelf_connection.invalidate_cache();
         self.ensure_shelf(self.sidebar_tab);

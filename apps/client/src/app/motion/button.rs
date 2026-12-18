@@ -36,6 +36,7 @@ pub(in crate::app) struct Action {
     target: Option<(Target, gpui::WeakEntity<Client>)>,
     click: Option<Rc<Click>>,
     icon: Option<ButtonIcon>,
+    hover_icon: Option<ButtonIcon>,
     icon_color: Option<gpui::Hsla>,
     icon_offset_x: gpui::Pixels,
     disabled: bool,
@@ -49,6 +50,7 @@ pub(in crate::app) fn feedback(button: Button) -> Action {
         target: None,
         click: None,
         icon: None,
+        hover_icon: None,
         icon_color: None,
         icon_offset_x: px(0.),
         disabled: false,
@@ -65,6 +67,16 @@ impl Action {
 
     pub(in crate::app) fn icon_path(mut self, path: impl Into<gpui::SharedString>) -> Self {
         self.icon = Some(ButtonIcon::Custom(path.into()));
+        self
+    }
+
+    pub(in crate::app) fn hover_icon(mut self, icon: IconName) -> Self {
+        self.hover_icon = Some(ButtonIcon::Named(icon));
+        self
+    }
+
+    pub(in crate::app) fn hover_icon_path(mut self, path: impl Into<gpui::SharedString>) -> Self {
+        self.hover_icon = Some(ButtonIcon::Custom(path.into()));
         self
     }
 
@@ -145,9 +157,10 @@ impl RenderOnce for Action {
         let mut hover = 0.;
         let mut press = 0.;
         let mut pulse = 0.;
-        if !cx.reduce_motion()
-            && let Some(id) = button.interactivity().element_id.clone()
-        {
+        let mut pointer_state = Pointer::Rest;
+        let reduce_motion = cx.reduce_motion();
+        let needs_pointer = !reduce_motion || self.hover_icon.is_some();
+        if needs_pointer && let Some(id) = button.interactivity().element_id.clone() {
             let pointer = window.use_keyed_state(
                 ElementId::NamedChild(id.clone().into(), "motion-pointer".into()),
                 cx,
@@ -158,61 +171,65 @@ impl RenderOnce for Action {
             } else {
                 *pointer.read(cx)
             };
-            let tokens = cx.theme().motion_tokens();
-            let timing = super::timing(tokens.duration_fast, window, cx);
-            let selected = button.is_selected()
-                || matches!(
-                    self.icon,
-                    Some(ButtonIcon::Named(IconName::Pause | IconName::VolumeX))
-                );
-            let selection = transition(
-                (id.clone(), "selection"),
-                f32::from(selected),
-                timing.clone(),
-                window,
-                cx,
-            );
-            pulse = 4. * selection * (1. - selection);
-            if self.icon.is_some() {
-                hover = transition(
-                    (id.clone(), "hover"),
-                    f32::from(state != Pointer::Rest),
+            pointer_state = state;
+            if !reduce_motion {
+                let tokens = cx.theme().motion_tokens();
+                let timing = super::timing(tokens.duration_fast, window, cx);
+                let selected = button.is_selected()
+                    || matches!(
+                        self.icon,
+                        Some(ButtonIcon::Named(IconName::Pause | IconName::VolumeX))
+                            | Some(ButtonIcon::Custom(_))
+                    );
+                let selection = transition(
+                    (id.clone(), "selection"),
+                    f32::from(selected),
                     timing.clone(),
                     window,
                     cx,
                 );
+                pulse = 4. * selection * (1. - selection);
+                if self.icon.is_some() {
+                    hover = transition(
+                        (id.clone(), "hover"),
+                        f32::from(state != Pointer::Rest),
+                        timing.clone(),
+                        window,
+                        cx,
+                    );
+                }
+                press = transition(
+                    (id.clone(), "press"),
+                    f32::from(state == Pointer::Pressed),
+                    timing,
+                    window,
+                    cx,
+                );
             }
-            press = transition(
-                (id.clone(), "press"),
-                f32::from(state == Pointer::Pressed),
-                timing,
-                window,
-                cx,
-            );
 
+            let hover_pointer = pointer.clone();
+            let on_hover = move |inside: &bool, window: &mut Window, cx: &mut App| {
+                let next = if *inside && !window.last_input_was_touch() {
+                    Pointer::Hover
+                } else {
+                    Pointer::Rest
+                };
+                set_pointer(&hover_pointer, next, cx);
+            };
+            // Managed tooltips own the button's single GPUI hover listener.
+            if self.tooltip.is_some() {
+                wrapper = Some(
+                    gpui::div()
+                        .id((id, "hover-area"))
+                        .flex_none()
+                        .on_hover(on_hover),
+                );
+            } else if self.icon.is_some() {
+                button = button.on_hover(on_hover);
+            }
             if !self.disabled {
                 let down = pointer.clone();
                 let cancel = pointer.clone();
-                let hover_pointer = pointer.clone();
-                let on_hover = move |inside: &bool, window: &mut Window, cx: &mut App| {
-                    let next = if *inside && !window.last_input_was_touch() {
-                        Pointer::Hover
-                    } else {
-                        Pointer::Rest
-                    };
-                    set_pointer(&hover_pointer, next, cx);
-                };
-                // Managed tooltips own the button's single GPUI hover listener.
-                if self.tooltip.is_some() {
-                    wrapper = Some(
-                        gpui::div()
-                            .id((id, "hover-area"))
-                            .flex_none()
-                            .on_hover(on_hover),
-                    );
-                } else if self.icon.is_some() {
-                    button = button.on_hover(on_hover);
-                }
                 button = button
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         set_pointer(&down, Pointer::Pressed, cx)
@@ -230,7 +247,12 @@ impl RenderOnce for Action {
                     });
             }
         }
-        let button = if let Some(icon) = self.icon {
+        let active_icon = if !self.disabled && pointer_state != Pointer::Rest {
+            self.hover_icon.or(self.icon)
+        } else {
+            self.icon
+        };
+        let button = if let Some(icon) = active_icon {
             let transform = icon_transform(&icon, hover, press, pulse);
             let icon = match icon {
                 ButtonIcon::Named(IconName::Play) if playback_toggle => {

@@ -7,25 +7,30 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::{h_flex, label::Label, v_flex};
 use rust_i18n::t;
 
-use super::{Playback, progress, volume};
+use super::{progress, volume};
 use crate::{
-    app::{Client, components::icon_button},
-    integration::playback::PlaybackCommand,
+    app::{
+        Client,
+        components::{icon_button, toggle_icon_button},
+    },
+    integration::{catalog::is_valid_library_uri, playback::PlaybackCommand},
 };
-use gpui_kit::component::slider::SliderState;
 use rorotify_core::RepeatMode;
 
-pub(crate) fn render(
-    playback: &Playback,
-    cursor: &crate::app::cursor::Cursor,
-    seek: &gpui::Entity<SliderState>,
-    seeking: bool,
-    volume: &gpui::Entity<SliderState>,
-    progress_width: f32,
-    cx: &mut Context<Client>,
-) -> Div {
+pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
+    let playback = &client.playback;
+    let library = &client.library;
+    let cursor = &client.cursor;
+    let seek = &client.seek_slider;
+    let seeking = client.seeking;
+    let volume = &client.volume_slider;
+    let progress_width = client.config.value.playback.progress_bar_size;
     let colors = cx.theme();
     let track = playback.state.track.as_ref();
+    let like_uri = track
+        .map(|t| t.uri.as_str())
+        .filter(|uri| is_valid_library_uri(uri))
+        .map(str::to_owned);
     let album = playback.playing_album();
     let enabled = playback.can_control();
     let playing = playback.playing();
@@ -46,8 +51,8 @@ pub(crate) fn render(
         .border_color(colors.border)
         .child(
             h_flex()
-                .w(ui_size(230.))
-                .max_w(gpui::relative(0.21))
+                .w(ui_size(270.))
+                .max_w(gpui::relative(0.25))
                 .min_w_0()
                 .gap_3()
                 .child(crate::app::artwork::render(playback.artwork_url(), 42., cx))
@@ -115,7 +120,32 @@ pub(crate) fn render(
                                     )
                                 }),
                         ),
-                ),
+                )
+                .when_some(like_uri, |row, uri| {
+                    let liked = library.is_track_liked(&uri);
+                    let busy = library.is_saved_busy(&uri);
+                    let label = if liked {
+                        t!("library.unlike_track")
+                    } else {
+                        t!("library.like_track")
+                    }
+                    .into_owned();
+                    row.child(
+                        toggle_icon_button(
+                            "now-playing-like",
+                            liked,
+                            IconName::Heart,
+                            crate::assets::HEART_FILLED_PATH,
+                            IconName::HeartOff,
+                            label,
+                        )
+                        .target(Target::LikeTrack, cx)
+                        .disabled(busy)
+                        .on_click(cx.listener(move |client, _, _, cx| {
+                            client.toggle_track_liked(uri.clone(), cx);
+                        })),
+                    )
+                }),
         )
         .child(
             v_flex()
@@ -267,8 +297,8 @@ pub(crate) fn render(
         )
         .child(
             h_flex()
-                .w(ui_size(230.))
-                .max_w(gpui::relative(0.21))
+                .w(ui_size(270.))
+                .max_w(gpui::relative(0.25))
                 .min_w_0()
                 .justify_end()
                 .child(volume::render(playback, volume, cx)),
