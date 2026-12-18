@@ -79,7 +79,7 @@ impl Library {
                                         ) {
                                             library.error = Some(error);
                                         }
-                                        library.sync_page_saved_tracks();
+                                        library.sync_page_saved_items();
                                         library.request_artwork(cx);
                                     }
                                     Err(error) => client.library.error = Some(error),
@@ -220,10 +220,12 @@ impl Library {
             self.ensure_shelf(self.sidebar_tab);
             self.page = self.shelves[self.sidebar_tab.index()].page.clone();
             self.sync_saved_status();
+            self.sync_page_saved_items();
             self.request_artwork(cx);
             return;
         }
         self.page = Default::default();
+        self.sync_page_saved_items();
         if !matches!(self.navigation.location, Location::Filter { .. }) {
             self.request_artwork(cx);
         }
@@ -243,7 +245,7 @@ impl Library {
             self.shelves[self.sidebar_tab.index()].append_missing(&mut self.page);
             self.sync_saved_status();
         }
-        self.sync_page_saved_tracks();
+        self.sync_page_saved_items();
         self.request_artwork(cx);
     }
 

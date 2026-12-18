@@ -6,6 +6,7 @@ pub const BRAND_MARK_PATH: &str = "brand/mark.svg";
 pub const PLAY_FILLED_PATH: &str = "icons/play-filled.svg";
 pub const PAUSE_FILLED_PATH: &str = "icons/pause-filled.svg";
 pub const HEART_FILLED_PATH: &str = "icons/heart-filled.svg";
+pub const BOOKMARK_FILLED_PATH: &str = "icons/bookmark-filled.svg";
 const BRAND_MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/mark.svg");
 #[cfg(any(target_os = "macos", test))]
 const MACOS_APP_ICON: &[u8] = include_bytes!("../../../assets/brand/rorotify.icns");
@@ -81,6 +82,8 @@ icon_assets!(
         ArrowLeft,
         ArrowRight,
         ArrowUpDown,
+        Bookmark,
+        BookmarkOff,
         Check,
         ChevronDown,
         ChevronLeft,
@@ -130,6 +133,9 @@ impl AssetSource for Assets {
             PLAY_FILLED_PATH => Some(include_bytes!("../../../assets/icons/play-filled.svg")),
             PAUSE_FILLED_PATH => Some(include_bytes!("../../../assets/icons/pause-filled.svg")),
             HEART_FILLED_PATH => Some(include_bytes!("../../../assets/icons/heart-filled.svg")),
+            BOOKMARK_FILLED_PATH => {
+                Some(include_bytes!("../../../assets/icons/bookmark-filled.svg"))
+            }
             _ => None,
         };
         if let Some(bytes) = embedded {
@@ -152,6 +158,7 @@ impl AssetSource for Assets {
                 PLAY_FILLED_PATH.into(),
                 PAUSE_FILLED_PATH.into(),
                 HEART_FILLED_PATH.into(),
+                BOOKMARK_FILLED_PATH.into(),
             ]);
         }
         paths.sort();
@@ -218,6 +225,8 @@ mod tests {
 
         let icons = [
             IconName::ArrowUpDown,
+            IconName::Bookmark,
+            IconName::BookmarkOff,
             IconName::Check,
             IconName::CircleCheck,
             IconName::CirclePlay,

@@ -22,6 +22,7 @@ use navigation::Navigation;
 
 pub(super) use actions::ActionNotice;
 pub(super) use layout::render;
+pub(super) use saved::album_uri;
 pub(super) use sidebar::render as sidebar;
 
 #[derive(Clone, Copy, PartialEq)]

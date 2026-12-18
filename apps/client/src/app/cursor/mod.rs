@@ -45,6 +45,7 @@ pub(super) enum Target {
     SearchKind(usize),
     PlayAll,
     AppendAll,
+    ToggleAlbum,
     CancelLoad,
     Retry,
     Item(usize),
@@ -52,6 +53,7 @@ pub(super) enum Target {
     Entry(u64),
     Album,
     LikeTrack,
+    SaveAlbum,
     Shuffle,
     Previous,
     Play,
@@ -70,9 +72,8 @@ impl Target {
         match self {
             Home | Explore | Albums | Playlists | Saved(_) | RetryShelf => Section::Library,
             Clear | Entry(_) => Section::Queue,
-            Album | LikeTrack | Shuffle | Previous | Play | Next | Repeat | Seek | Volume => {
-                Section::Playback
-            }
+            Album | LikeTrack | SaveAlbum | Shuffle | Previous | Play | Next | Repeat | Seek
+            | Volume => Section::Playback,
             Gam | Settings => Section::Title,
             Devices | CancelLoad => Section::Status,
             _ => Section::Main,

@@ -226,6 +226,42 @@ impl Library {
         }
     }
 
+    pub(super) fn refresh_albums_shelf(&mut self) {
+        if self.sidebar_tab == LibraryTab::Albums {
+            self.refresh_saved();
+        } else {
+            self.shelves[LibraryTab::Albums.index()] = Shelf::default();
+        }
+    }
+
+    pub(super) fn remove_saved_album(&mut self, album_id: &str) {
+        let shelf = &mut self.shelves[LibraryTab::Albums.index()];
+        let before = shelf.page.items.len();
+        shelf.page.items.retain(|item| {
+            !matches!(
+                item,
+                Item::Collection(collection)
+                    if collection.kind == crate::integration::catalog::CollectionKind::Album
+                        && collection.id == album_id
+            )
+        });
+        let removed = before.saturating_sub(shelf.page.items.len());
+        shelf.page.total = shelf.page.total.saturating_sub(removed);
+        if self.navigation.location.source() == &crate::integration::catalog::Location::Albums {
+            let before = self.page.items.len();
+            self.page.items.retain(|item| {
+                !matches!(
+                    item,
+                    Item::Collection(collection)
+                        if collection.kind == crate::integration::catalog::CollectionKind::Album
+                            && collection.id == album_id
+                )
+            });
+            let removed = before.saturating_sub(self.page.items.len());
+            self.page.total = self.page.total.saturating_sub(removed);
+        }
+    }
+
     pub(super) fn refresh_saved(&mut self) {
         if self.refreshing() {
             return;
@@ -302,6 +338,9 @@ impl Client {
             Update::Replace(page) => self.commit_saved(page, window),
         }
         self.library.sync_saved_status();
+        if tab == LibraryTab::Albums {
+            self.library.mark_saved_albums_from_shelf();
+        }
         self.library.request_artwork(cx);
     }
 

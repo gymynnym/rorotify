@@ -316,6 +316,7 @@ pub(crate) fn render(
                                     .text_color(cx.theme().muted_foreground),
                                 )
                                 .child(super::actions::collection_controls(
+                                    library,
                                     collection,
                                     available && library.collection_action.is_none(),
                                     width < 340.,

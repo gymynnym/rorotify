@@ -13,13 +13,13 @@ Rorotify uses `spotify.client_id` from `~/.config/rorotify/credentials.toml` and
 
 ## API Usage
 
-- Saved albums, playlists, detail track lists, and album/playlist/track search results are fetched page by page, and liked tracks are checked and toggled through `/v1/me/library`. See [Library](../library/_index.md).
+- Saved albums, playlists, detail track lists, and album/playlist/track search results are fetched page by page, and liked tracks and saved albums are checked and toggled through `/v1/me/library`. See [Library](../library/_index.md).
 - The client queries the current playback state and available devices, and sends play/pause, seek, volume, and device transfer requests. It does not read or modify the Spotify queue. It also fetches the user's display name from their profile to show in the sidebar.
-- Network requests run on dedicated worker threads and honor rate-limit retry delays.
+- Network requests run on dedicated worker threads and honor rate-limit retry delays. Bodyless `PUT`, `POST`, and `DELETE` requests explicitly send `Content-Length: 0` to avoid HTTP 411 responses; library item URIs remain in the query string.
 
 ## Authorization Scopes
 
 During [Spotify PKCE authorization](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow), Rorotify requests the [scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes) required for its features. The `scope` parameter is space-delimited.
 
 - Reading playback state and devices requires `user-read-playback-state`; [playback control](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback) requires `user-modify-playback-state` and Spotify Premium.
-- Reading saved albums and liked songs requires `user-library-read`, saving or removing liked songs requires `user-library-modify`, and reading private playlists requires `playlist-read-private`. Add `playlist-read-collaborative` to read collaborative playlists as well.
+- Reading saved albums and liked songs requires `user-library-read`, saving or removing liked songs and albums requires `user-library-modify`, and reading private playlists requires `playlist-read-private`. Add `playlist-read-collaborative` to read collaborative playlists as well.

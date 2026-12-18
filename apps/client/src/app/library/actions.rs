@@ -10,7 +10,9 @@ use crate::{
         Client,
         components::{icon_button, toggle_icon_button},
     },
-    integration::catalog::{Collection, CollectionTracks, Location, Song, is_valid_library_uri},
+    integration::catalog::{
+        Collection, CollectionKind, CollectionTracks, Location, Song, is_valid_library_uri,
+    },
 };
 
 const NOTICE_AUTO_DISMISS: Duration = Duration::from_secs(4);
@@ -265,6 +267,7 @@ pub(super) fn song_controls(
 }
 
 pub(super) fn collection_controls(
+    library: &super::Library,
     collection: &Collection,
     enabled: bool,
     compact: bool,
@@ -272,8 +275,12 @@ pub(super) fn collection_controls(
 ) -> Div {
     let play = collection.clone();
     let enqueue = collection.clone();
+    let save_album_id = (collection.kind == CollectionKind::Album
+        && super::saved::album_uri(&collection.id).is_some())
+    .then(|| collection.id.clone());
     h_flex()
         .gap_2()
+        .items_center()
         .child(
             Button::new("library-play-collection")
                 .accessibility_label(t!("library.play_all").into_owned())
@@ -306,6 +313,31 @@ pub(super) fn collection_controls(
                     client.library_collection(enqueue.clone(), QueueAction::Enqueue, cx)
                 })),
         )
+        .when_some(save_album_id, |row, album_id| {
+            let saved = library.is_album_saved(&album_id);
+            let busy = library.is_album_busy(&album_id);
+            let label = if saved {
+                t!("library.remove_album")
+            } else {
+                t!("library.save_album")
+            }
+            .into_owned();
+            row.child(
+                toggle_icon_button(
+                    "library-save-album",
+                    saved,
+                    IconName::Bookmark,
+                    crate::assets::BOOKMARK_FILLED_PATH,
+                    IconName::BookmarkOff,
+                    label,
+                )
+                .target(Target::ToggleAlbum, cx)
+                .disabled(busy)
+                .on_click(cx.listener(move |client, _, _, cx| {
+                    client.toggle_album_saved(album_id.clone(), cx);
+                })),
+            )
+        })
 }
 
 pub(super) fn liked_songs_controls(enabled: bool, compact: bool, cx: &mut Context<Client>) -> Div {

@@ -24,3 +24,4 @@ Loading the full track list for **Play all** or **Add all to queue** runs on a w
 ## Library Actions
 
 - **Like / unlike track**: Track rows, track search cards, and the bottom playback bar include a ghost heart toggle button. Unliked tracks display an outline heart that switches to a filled heart on hover; liked tracks display a filled heart that switches to heart-off on hover. Toggles apply optimistically on a dedicated library worker, remove unliked tracks immediately from the Liked Songs view, and roll back with an error notice on failure.
+- **Save / remove album**: Album detail headers and the bottom playback bar (beside the heart toggle) include a ghost bookmark toggle button with matching hover transitions (outline bookmark to filled bookmark when unsaved; filled bookmark to bookmark-off when saved). Saving or removing updates the Albums shelf and list cache immediately and rolls back on error.

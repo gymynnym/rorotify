@@ -5,7 +5,8 @@ use anyhow::{Context, Result, bail};
 use chrono::Utc;
 use reqwest::{
     Method, StatusCode,
-    blocking::{Client, Response},
+    blocking::{Client, RequestBuilder, Response},
+    header::CONTENT_LENGTH,
 };
 use serde_json::{Value, json};
 
@@ -96,14 +97,8 @@ impl Spotify {
             self.refresh()?;
         }
         for attempt in 0..2 {
-            let mut request = self
-                .http
-                .request(method.clone(), format!("https://api.spotify.com/v1/{path}"))
-                .bearer_auth(&self.credentials.access_token);
-            if let Some(body) = &body {
-                request = request.json(body);
-            }
-            let response = request
+            let response = self
+                .api_request(method.clone(), path, body.as_ref())
                 .send()
                 .with_context(|| t!("integration.spotify.connect_failed"))?;
             match response.status() {
@@ -155,6 +150,19 @@ impl Spotify {
             }
         }
         unreachable!()
+    }
+
+    fn api_request(&self, method: Method, path: &str, body: Option<&Value>) -> RequestBuilder {
+        let requires_length = matches!(method, Method::PUT | Method::POST | Method::DELETE);
+        let request = self
+            .http
+            .request(method, format!("https://api.spotify.com/v1/{path}"))
+            .bearer_auth(&self.credentials.access_token);
+        match body {
+            Some(body) => request.json(body),
+            None if requires_length => request.header(CONTENT_LENGTH, 0),
+            None => request,
+        }
     }
 
     pub fn state(&mut self) -> Result<PlaybackState> {
@@ -281,5 +289,112 @@ mod volume_tests {
         );
         assert_eq!(parse_volume(&json!({"volume_percent":0})), Some(0));
         assert_eq!(parse_volume(&json!({"volume_percent":200})), Some(100));
+    }
+}
+
+#[cfg(test)]
+mod request_tests {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+
+    fn spotify() -> Spotify {
+        Spotify::new(Credentials {
+            config_path: Default::default(),
+            state_path: Default::default(),
+            client_id: String::new(),
+            access_token: "test-token".into(),
+            refresh_token: String::new(),
+            expiry: None,
+            soloist_key: None,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn empty_mutations_send_explicit_zero_content_length() {
+        let spotify = spotify();
+        for (method, path) in [
+            (
+                Method::PUT,
+                "me/library?uris=spotify%3Aalbum%3A4aawyAB9vmqN3uQ7FjRGTy",
+            ),
+            (
+                Method::DELETE,
+                "me/library?uris=spotify%3Atrack%3A7a3LWj5xSFhFRYmztS8wgK",
+            ),
+            (Method::PUT, "me/player/pause"),
+            (Method::POST, "me/player/next"),
+        ] {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = Vec::new();
+                while !bytes.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    bytes.push(byte[0]);
+                }
+                stream
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .unwrap();
+                String::from_utf8(bytes).unwrap()
+            });
+            let mut request = spotify
+                .api_request(method.clone(), path, None)
+                .build()
+                .unwrap();
+            *request.url_mut() = format!("http://{address}/{path}").parse().unwrap();
+            spotify.http.execute(request).unwrap();
+            let received = server.join().unwrap();
+            assert!(received.starts_with(&format!("{method} /{path} HTTP/1.1\r\n")));
+            assert!(
+                received
+                    .to_ascii_lowercase()
+                    .contains("\r\ncontent-length: 0\r\n")
+            );
+            assert!(!received.to_ascii_lowercase().contains("transfer-encoding:"));
+        }
+    }
+
+    #[test]
+    fn reads_and_json_mutations_preserve_their_body_contracts() {
+        let spotify = spotify();
+        let read = spotify
+            .api_request(Method::GET, "me/library/contains?uris=test", None)
+            .build()
+            .unwrap();
+        assert!(!read.headers().contains_key(CONTENT_LENGTH));
+        assert!(read.body().is_none());
+
+        for method in [Method::PUT, Method::POST, Method::DELETE] {
+            let body = json!({"uris": ["spotify:track:7a3LWj5xSFhFRYmztS8wgK"]});
+            let request = spotify
+                .api_request(method, "playlists/test/items", Some(&body))
+                .build()
+                .unwrap();
+            assert_ne!(
+                request
+                    .headers()
+                    .get(CONTENT_LENGTH)
+                    .map(|value| value.as_bytes()),
+                Some(b"0".as_slice())
+            );
+            assert_eq!(
+                request.headers()[reqwest::header::CONTENT_TYPE],
+                "application/json"
+            );
+            assert_eq!(
+                serde_json::from_slice::<Value>(request.body().unwrap().as_bytes().unwrap())
+                    .unwrap(),
+                body
+            );
+        }
     }
 }

@@ -3,11 +3,18 @@ use std::collections::{HashMap, HashSet};
 use gpui::Context;
 use rust_i18n::t;
 
-use super::actions::ActionNotice;
+use super::{LibraryTab, actions::ActionNotice};
 use crate::{
     app::Client,
-    integration::catalog::{Item, LibraryActionEvent, Location, is_valid_library_uri},
+    integration::catalog::{
+        CollectionKind, Item, LibraryActionEvent, Location, is_valid_library_uri,
+    },
 };
+
+pub(in crate::app) fn album_uri(id: &str) -> Option<String> {
+    let uri = format!("spotify:album:{id}");
+    is_valid_library_uri(&uri).then_some(uri)
+}
 
 #[derive(Default)]
 pub(super) struct SavedState {
@@ -101,27 +108,66 @@ impl super::Library {
         self.saved.is_saved(uri)
     }
 
+    pub(in crate::app) fn is_album_saved(&self, album_id: &str) -> bool {
+        album_uri(album_id).is_some_and(|uri| self.saved.is_saved(&uri))
+    }
+
     pub(in crate::app) fn is_saved_busy(&self, uri: &str) -> bool {
         self.saved.is_busy(uri)
     }
 
-    pub(super) fn sync_page_saved_tracks(&mut self) {
-        if self.navigation.location.source() == &Location::LikedSongs {
-            for item in &self.page.items {
-                if let Item::Song(song) = item
-                    && !song.unavailable
-                {
-                    self.saved.mark_known(song.track.uri.clone(), true);
+    pub(in crate::app) fn is_album_busy(&self, album_id: &str) -> bool {
+        album_uri(album_id).is_some_and(|uri| self.saved.is_busy(&uri))
+    }
+
+    pub(super) fn mark_saved_albums_from_shelf(&mut self) {
+        let items = &self.shelves[LibraryTab::Albums.index()].page.items;
+        for item in items {
+            if let Item::Collection(collection) = item
+                && collection.kind == CollectionKind::Album
+                && let Some(uri) = album_uri(&collection.id)
+            {
+                self.saved.mark_known(uri, true);
+            }
+        }
+    }
+
+    pub(super) fn sync_page_saved_items(&mut self) {
+        let mut to_check = Vec::new();
+        match self.navigation.location.source() {
+            Location::LikedSongs => {
+                for item in &self.page.items {
+                    if let Item::Song(song) = item
+                        && !song.unavailable
+                    {
+                        self.saved.mark_known(song.track.uri.clone(), true);
+                    }
+                }
+                return;
+            }
+            Location::Albums => {
+                for item in &self.page.items {
+                    if let Item::Collection(collection) = item
+                        && collection.kind == CollectionKind::Album
+                        && let Some(uri) = album_uri(&collection.id)
+                    {
+                        self.saved.mark_known(uri, true);
+                    }
+                }
+                return;
+            }
+            Location::Detail(collection) if collection.kind == CollectionKind::Album => {
+                if let Some(uri) = album_uri(&collection.id) {
+                    to_check.push(uri);
                 }
             }
-            return;
+            _ => {}
         }
-        let uris = self
-            .saved
-            .queue_unknown(self.page.items.iter().filter_map(|item| match item {
-                Item::Song(song) if !song.unavailable => Some(song.track.uri.clone()),
-                _ => None,
-            }));
+        to_check.extend(self.page.items.iter().filter_map(|item| match item {
+            Item::Song(song) if !song.unavailable => Some(song.track.uri.clone()),
+            _ => None,
+        }));
+        let uris = self.saved.queue_unknown(to_check);
         if !uris.is_empty() && !self.mutation_worker.check_saved(uris.clone()) {
             self.saved.finish_check(&uris, Err(()));
         }
@@ -136,10 +182,31 @@ impl super::Library {
             self.saved.finish_check(&uris, Err(()));
         }
     }
+
+    pub(in crate::app) fn ensure_album_saved_status(&mut self, album_id: Option<&str>) {
+        let Some(uri) = album_id.and_then(album_uri) else {
+            return;
+        };
+        let uris = self.saved.queue_unknown([uri]);
+        if !uris.is_empty() && !self.mutation_worker.check_saved(uris.clone()) {
+            self.saved.finish_check(&uris, Err(()));
+        }
+    }
 }
 
 impl Client {
     pub(in crate::app) fn toggle_track_liked(&mut self, uri: String, cx: &mut Context<Self>) {
+        self.toggle_library_item(uri, cx);
+    }
+
+    pub(in crate::app) fn toggle_album_saved(&mut self, album_id: String, cx: &mut Context<Self>) {
+        let Some(uri) = album_uri(&album_id) else {
+            return;
+        };
+        self.toggle_library_item(uri, cx);
+    }
+
+    fn toggle_library_item(&mut self, uri: String, cx: &mut Context<Self>) {
         let Some(next) = self.library.saved.begin_toggle(&uri) else {
             return;
         };
@@ -172,21 +239,33 @@ impl Client {
                         self.library.action_error = None;
                         self.library.saved_filter_stale = true;
                         self.library.connection.invalidate_cache();
-                        if !saved
-                            && self.library.navigation.location.source() == &Location::LikedSongs
-                        {
-                            let before = self.library.page.items.len();
-                            self.library.page.items.retain(
-                                |item| !matches!(item, Item::Song(song) if song.track.uri == uri),
-                            );
-                            let removed = before.saturating_sub(self.library.page.items.len());
-                            self.library.page.total =
-                                self.library.page.total.saturating_sub(removed);
-                        }
-                        let message = if saved {
-                            t!("library.liked_track")
+                        let message = if let Some(album_id) = uri.strip_prefix("spotify:album:") {
+                            self.library.shelf_connection.invalidate_cache();
+                            if saved {
+                                self.library.refresh_albums_shelf();
+                                t!("library.saved_album")
+                            } else {
+                                self.library.remove_saved_album(album_id);
+                                t!("library.removed_album")
+                            }
                         } else {
-                            t!("library.unliked_track")
+                            if !saved
+                                && self.library.navigation.location.source()
+                                    == &Location::LikedSongs
+                            {
+                                let before = self.library.page.items.len();
+                                self.library.page.items.retain(|item| {
+                                    !matches!(item, Item::Song(song) if song.track.uri == uri)
+                                });
+                                let removed = before.saturating_sub(self.library.page.items.len());
+                                self.library.page.total =
+                                    self.library.page.total.saturating_sub(removed);
+                            }
+                            if saved {
+                                t!("library.liked_track")
+                            } else {
+                                t!("library.unliked_track")
+                            }
                         }
                         .into_owned();
                         self.set_library_notice(ActionNotice::Success(message), true, cx);
@@ -244,5 +323,16 @@ mod tests {
         assert!(saved.is_saved(&a));
         assert!(!saved.is_saved(&b));
         assert!(saved.queue_unknown([a, b]).is_empty());
+    }
+
+    #[test]
+    fn album_uri_validates_spotify_album_ids() {
+        let id = "1".repeat(22);
+        assert_eq!(
+            album_uri(&id).as_deref(),
+            Some(format!("spotify:album:{id}").as_str())
+        );
+        assert_eq!(album_uri(""), None);
+        assert_eq!(album_uri("short"), None);
     }
 }

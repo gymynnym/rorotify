@@ -32,6 +32,11 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         .filter(|uri| is_valid_library_uri(uri))
         .map(str::to_owned);
     let album = playback.playing_album();
+    let save_album_id = album
+        .as_ref()
+        .map(|(_, collection)| collection.id.as_str())
+        .filter(|id| crate::app::library::album_uri(id).is_some())
+        .map(str::to_owned);
     let enabled = playback.can_control();
     let playing = playback.playing();
     let shuffle = playback.queue.shuffled();
@@ -51,8 +56,8 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         .border_color(colors.border)
         .child(
             h_flex()
-                .w(ui_size(270.))
-                .max_w(gpui::relative(0.25))
+                .w(ui_size(296.))
+                .max_w(gpui::relative(0.27))
                 .min_w_0()
                 .gap_3()
                 .child(crate::app::artwork::render(playback.artwork_url(), 42., cx))
@@ -121,29 +126,65 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
                                 }),
                         ),
                 )
-                .when_some(like_uri, |row, uri| {
-                    let liked = library.is_track_liked(&uri);
-                    let busy = library.is_saved_busy(&uri);
-                    let label = if liked {
-                        t!("library.unlike_track")
-                    } else {
-                        t!("library.like_track")
-                    }
-                    .into_owned();
+                .when(like_uri.is_some() || save_album_id.is_some(), |row| {
                     row.child(
-                        toggle_icon_button(
-                            "now-playing-like",
-                            liked,
-                            IconName::Heart,
-                            crate::assets::HEART_FILLED_PATH,
-                            IconName::HeartOff,
-                            label,
-                        )
-                        .target(Target::LikeTrack, cx)
-                        .disabled(busy)
-                        .on_click(cx.listener(move |client, _, _, cx| {
-                            client.toggle_track_liked(uri.clone(), cx);
-                        })),
+                        h_flex()
+                            .flex_shrink_0()
+                            .gap_1()
+                            .when_some(like_uri, |actions, uri| {
+                                let liked = library.is_track_liked(&uri);
+                                let busy = library.is_saved_busy(&uri);
+                                let label = if liked {
+                                    t!("library.unlike_track")
+                                } else {
+                                    t!("library.like_track")
+                                }
+                                .into_owned();
+                                actions.child(
+                                    toggle_icon_button(
+                                        "now-playing-like",
+                                        liked,
+                                        IconName::Heart,
+                                        crate::assets::HEART_FILLED_PATH,
+                                        IconName::HeartOff,
+                                        label,
+                                    )
+                                    .target(Target::LikeTrack, cx)
+                                    .disabled(busy)
+                                    .on_click(cx.listener(
+                                        move |client, _, _, cx| {
+                                            client.toggle_track_liked(uri.clone(), cx);
+                                        },
+                                    )),
+                                )
+                            })
+                            .when_some(save_album_id, |actions, album_id| {
+                                let saved = library.is_album_saved(&album_id);
+                                let busy = library.is_album_busy(&album_id);
+                                let label = if saved {
+                                    t!("library.remove_album")
+                                } else {
+                                    t!("library.save_album")
+                                }
+                                .into_owned();
+                                actions.child(
+                                    toggle_icon_button(
+                                        "now-playing-save-album",
+                                        saved,
+                                        IconName::Bookmark,
+                                        crate::assets::BOOKMARK_FILLED_PATH,
+                                        IconName::BookmarkOff,
+                                        label,
+                                    )
+                                    .target(Target::SaveAlbum, cx)
+                                    .disabled(busy)
+                                    .on_click(cx.listener(
+                                        move |client, _, _, cx| {
+                                            client.toggle_album_saved(album_id.clone(), cx);
+                                        },
+                                    )),
+                                )
+                            }),
                     )
                 }),
         )
@@ -297,8 +338,8 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         )
         .child(
             h_flex()
-                .w(ui_size(270.))
-                .max_w(gpui::relative(0.25))
+                .w(ui_size(296.))
+                .max_w(gpui::relative(0.27))
                 .min_w_0()
                 .justify_end()
                 .child(volume::render(playback, volume, cx)),

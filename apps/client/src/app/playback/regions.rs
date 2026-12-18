@@ -65,6 +65,10 @@ impl Render for Player {
                         .as_ref()
                         .map(|track| track.uri.as_str()),
                 );
+                let playing_album_id = client.playback.playing_album().map(|(_, album)| album.id);
+                client
+                    .library
+                    .ensure_album_saved_status(playing_album_id.as_deref());
                 v_flex()
                     .flex_shrink_0()
                     .child(super::render(client, cx))
