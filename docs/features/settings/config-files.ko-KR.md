@@ -47,6 +47,8 @@ Rorotify는 사용자 설정을 `~/.config/rorotify/` 아래 TOML 파일로, 실
 | `appearance.background_blur` | 창 배경 흐림 |
 | `appearance.animations` | 앱 전체 애니메이션. 기본값 `true`는 운영체제의 동작 줄이기 설정을 따르며 `false`는 애니메이션을 끈다. |
 | `themes.light`, `themes.dark` | `themes.toml`에 정의한 라이트/다크 테마 이름. 빈 문자열이면 기본 테마를 적용한다. 기존 `[colorscheme]` 섹션도 별칭으로 호환한다. |
+| `effect.active` | [이펙트 선택](../design/effects.ko-KR.md#선택과-설정) |
+| `effect.<effect_key>.*` | 이펙트별 세부 설정. 지원하는 키와 범위는 [이펙트 명세](../design/effects.ko-KR.md)를 참고한다. |
 | `sidebars.library.collapsed`, `sidebars.queue.collapsed` | 각 사이드바 접힘 상태 |
 | `sidebars.library.width`, `sidebars.queue.width` | 펼친 사이드바 너비, 160~480 |
 | `library.home_destination` | 사이드바 홈 버튼을 누르면 이동할 화면. `explore`, `albums`(기본값), `playlists`, `liked_songs` 중 선택 |
@@ -68,7 +70,7 @@ Rorotify는 사용자 설정을 `~/.config/rorotify/` 아래 TOML 파일로, 실
 
 ## 사용자 테마 (`themes.toml`)
 
-`~/.config/rorotify/themes.toml`에 `[<이름>.light]`와 `[<이름>.dark]` 형식으로 여러 사용자 테마를 정의할 수 있다. 예시는 [테마 예시](../../../apps/client/config/themes.example.toml)를 참고한다. 각 섹션에서 색상 항목(`*_color`), 모서리 반경(`radius`, `radius_lg`, `0`~`32` px), 그림자 여부(`shadow`, `true`/`false`)를 지정할 수 있다.
+`~/.config/rorotify/themes.toml`에 `[<이름>.light]`와 `[<이름>.dark]` 형식으로 여러 사용자 테마를 정의할 수 있다. [테마 예시](../../../apps/client/config/themes.example.toml)에는 초록, 빨강, 검정, 흰색을 조합한 `[christmas.light]`와 `[christmas.dark]` 프리셋을 포함한다. 테마는 [이펙트](../design/effects.ko-KR.md)와 독립적으로 선택한다. 각 섹션에서 색상 항목(`*_color`), 모서리 반경(`radius`, `radius_lg`, `0`~`32` px), 그림자 여부(`shadow`, `true`/`false`)를 지정할 수 있다.
 
 ```toml
 [catppuccin-mocha.dark]

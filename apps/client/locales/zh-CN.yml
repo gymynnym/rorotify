@@ -283,6 +283,12 @@ settings:
     dark: "深色"
     missing: "%{name} (缺失)"
     hint: "可在 ~/.config/rorotify/themes.toml 中添加 [<名称>.light] 或 [<名称>.dark] 主题。"
+  effect:
+    section: "特效"
+    active: "启用特效"
+    none: "关闭"
+    missing: "%{key} (缺失)"
+    empty: "当前没有可用特效。"
   sidebars:
     section: "侧边栏"
     collapse_library: "收起音乐库"
@@ -563,3 +569,11 @@ update:
     later: "稍后"
     install_and_restart: "更新并重启"
     open_release: "打开发行页面"
+
+effect:
+  christmas_2026: "圣诞 2026"
+  christmas_2026_options:
+    snow_intensity: "降雪量"
+    wind_strength: "风力强度"
+    wind_gustiness: "风向不规则度"
+    light_density: "灯光数量"

@@ -110,6 +110,9 @@ impl Client {
         {
             self.refresh_appearance(window, cx);
         }
+        if previous.effect != self.config.value.effect {
+            self.sync_effect(cx);
+        }
         if previous.sidebars != self.config.value.sidebars {
             self.library_collapsed = self.config.value.sidebars.library.collapsed;
             self.queue_collapsed = self.config.value.sidebars.queue.collapsed;

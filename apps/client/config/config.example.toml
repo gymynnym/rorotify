@@ -18,6 +18,15 @@ animations = true
 light = ""
 dark = ""
 
+[effect]
+active = ""
+
+[effect.christmas-2026]
+snow_intensity = 0.6
+wind_strength = 0.4
+wind_gustiness = 0.5
+light_density = 0.6
+
 [sidebars.library]
 collapsed = false
 width = 228

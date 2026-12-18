@@ -18,6 +18,13 @@ use crate::{
 const CARD_PADDING: f32 = 8.;
 const ROW_GAP: f32 = 16.;
 
+#[derive(Clone, Copy)]
+struct CardDimensions {
+    edge: f32,
+    artwork_edge: f32,
+    height: f32,
+}
+
 pub(super) struct GridLayout {
     columns: usize,
     row_height: Pixels,
@@ -110,9 +117,12 @@ pub(super) fn render(
     let offset = usize::from(pinned);
     let total_items = offset + library.page.items.len();
     let count = total_items.div_ceil(columns);
-    let artwork_edge = (edge - CARD_PADDING * 2.).max(64.);
-    let card_height = library.card_height(edge);
-    let row_height = card_height + ROW_GAP;
+    let dimensions = CardDimensions {
+        edge,
+        artwork_edge: (edge - CARD_PADDING * 2.).max(64.),
+        height: library.card_height(edge),
+    };
+    let row_height = dimensions.height + ROW_GAP;
     div().flex_1().min_h_0().px_4().pt_2().child(
         uniform_list(
             "library-grid",
@@ -150,25 +160,14 @@ pub(super) fn render(
                             .pb_4()
                             .children(cells.iter().map(|cell| {
                                 match cell {
-                                    None => liked_songs_card(
-                                        &client.cursor,
-                                        &owner,
-                                        edge,
-                                        artwork_edge,
-                                        card_height,
-                                        cx,
-                                    )
-                                    .into_any_element(),
-                                    Some((index, item)) => card(
-                                        client,
-                                        item,
-                                        *index,
-                                        edge,
-                                        artwork_edge,
-                                        card_height,
-                                        cx,
-                                    )
-                                    .into_any_element(),
+                                    None => {
+                                        liked_songs_card(&client.cursor, &owner, dimensions, cx)
+                                            .into_any_element()
+                                    }
+                                    Some((index, item)) => {
+                                        card(client, item, *index, dimensions, cx)
+                                            .into_any_element()
+                                    }
                                 }
                             }))
                     })
@@ -185,9 +184,7 @@ pub(super) fn render(
 fn liked_songs_card(
     cursor: &crate::app::cursor::Cursor,
     owner: &str,
-    edge: f32,
-    artwork_edge: f32,
-    height: f32,
+    dimensions: CardDimensions,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
     let title = rust_i18n::t!("common.liked_songs").into_owned();
@@ -196,8 +193,8 @@ fn liked_songs_card(
         .id("library-card-liked-songs")
         .role(gpui::Role::Button)
         .aria_label(title.clone())
-        .w(ui_size(edge))
-        .h(ui_size(height))
+        .w(ui_size(dimensions.edge))
+        .h(ui_size(dimensions.height))
         .p_2()
         .rounded(colors.radius)
         .overflow_hidden()
@@ -206,7 +203,7 @@ fn liked_songs_card(
         .cursor_pointer()
         .child(
             h_flex()
-                .size(ui_size(artwork_edge))
+                .size(ui_size(dimensions.artwork_edge))
                 .flex_shrink_0()
                 .justify_center()
                 .rounded(crate::appearance::small_radius(colors.radius))
@@ -244,9 +241,7 @@ fn card(
     client: &Client,
     item: &Item,
     index: usize,
-    edge: f32,
-    artwork_edge: f32,
-    height: f32,
+    dimensions: CardDimensions,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
     let target = match item {
@@ -261,8 +256,8 @@ fn card(
             gpui::Role::Group
         })
         .aria_label(item.title().to_owned())
-        .w(ui_size(edge))
-        .h(ui_size(height))
+        .w(ui_size(dimensions.edge))
+        .h(ui_size(dimensions.height))
         .p_2()
         .rounded(cx.theme().radius)
         .overflow_hidden()
@@ -270,7 +265,7 @@ fn card(
         .gap_1()
         .child(crate::app::artwork::render(
             item.artwork_url(),
-            artwork_edge,
+            dimensions.artwork_edge,
             cx,
         ))
         .child(media_label(item.title().to_owned(), cx).truncate())

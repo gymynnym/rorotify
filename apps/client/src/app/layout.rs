@@ -142,6 +142,7 @@ impl Render for Client {
                 },
             ))
             .child(content)
+            .when_some(self.effect.clone(), |element, effect| element.child(effect))
             .children(song_menu)
             .when_some(playlist_picker, |element, picker| element.child(picker))
             .when(self.overlay != Overlay::None, |element| {

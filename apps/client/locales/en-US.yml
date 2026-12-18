@@ -283,6 +283,12 @@ settings:
     dark: "Dark"
     missing: "%{name} (missing)"
     hint: "Add [<name>.light] or [<name>.dark] themes in ~/.config/rorotify/themes.toml."
+  effect:
+    section: "Effect"
+    active: "Active effect"
+    none: "Off"
+    missing: "%{key} (missing)"
+    empty: "No effects available."
   sidebars:
     section: "Sidebars"
     collapse_library: "Collapse library"
@@ -563,3 +569,11 @@ update:
     later: "Later"
     install_and_restart: "Update and restart"
     open_release: "Open release page"
+
+effect:
+  christmas_2026: "Christmas 2026"
+  christmas_2026_options:
+    snow_intensity: "Snowfall"
+    wind_strength: "Wind strength"
+    wind_gustiness: "Wind irregularity"
+    light_density: "Light count"

@@ -4,7 +4,7 @@
 
 Open the Settings dialog using the settings button on the right side of the top bar or with `Cmd+,` (`Ctrl+,` on Windows and Linux). Each tab exposes the following settings and actions:
 
-- **Appearance**: `appearance`, `themes`, `library`
+- **Appearance**: `appearance`, `themes`, [`effect`](../design/effects.md#selection-and-configuration), `library`
 - **Window**: `window`, `sidebars`
 - **Playback**: `playback` settings, [Device Selection](../playback/device-selection.md), [Audio Quality](../integration/soloist.md#audio-quality), and [Soloist installation and updates](../integration/soloist.md)
 - **Performance**: `cache`

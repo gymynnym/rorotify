@@ -23,6 +23,7 @@ pub(super) fn render(client: &Client, settings: &Settings, cx: &mut Context<Clie
         .gap_4()
         .map(|form| appearance_section(form, settings, cx))
         .map(|form| themes_section(form, client, settings, cx))
+        .map(|form| effect_section(form, settings, cx))
         .map(|form| library_section(form, settings, cx))
 }
 
@@ -166,6 +167,46 @@ fn themes_section(
     .when(!has_themes && client.themes.error.is_none(), |view| {
         view.child(
             Label::new(t!("settings.themes.hint").into_owned())
+                .text_xs()
+                .text_color(cx.theme().muted_foreground),
+        )
+    })
+}
+
+fn effect_section(form: Div, settings: &Settings, cx: &mut Context<Client>) -> Div {
+    let effects = crate::app::effect::catalog();
+    let active_descriptor = settings
+        .draft
+        .effect
+        .active
+        .as_deref()
+        .and_then(crate::app::effect::find);
+    let mut section_view = form
+        .child(section(
+            "effect",
+            t!("settings.effect.section").into_owned(),
+        ))
+        .child(row(
+            "effect-active-row",
+            t!("settings.effect.active").into_owned(),
+            effect_selector(settings.draft.effect.active.as_deref(), cx),
+        ));
+    if let Some(descriptor) = active_descriptor {
+        for spec in descriptor.settings {
+            if let Some(slider) = settings.effect_sliders.get(&(descriptor.key, spec.key)) {
+                let current = spec.quantize(slider.read(cx).value().start());
+                section_view = section_view.child(slider_row(
+                    spec.label_id,
+                    spec.label(),
+                    slider,
+                    format!("{current:.1}"),
+                ));
+            }
+        }
+    }
+    section_view.when(effects.is_empty(), |view| {
+        view.child(
+            Label::new(t!("settings.effect.empty").into_owned())
                 .text_xs()
                 .text_color(cx.theme().muted_foreground),
         )
@@ -338,6 +379,57 @@ fn theme_selector(
                                     } else {
                                         settings.draft.themes.light = value;
                                     }
+                                }
+                                cx.notify();
+                            });
+                        }),
+                );
+            }
+            menu
+        })
+}
+
+fn effect_selector(current: Option<&str>, cx: &mut Context<Client>) -> impl IntoElement + use<> {
+    let selected = current
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned);
+    let label = match selected.as_deref() {
+        None => t!("settings.effect.none").into_owned(),
+        Some(key) => crate::app::effect::find(key)
+            .map(crate::app::effect::EffectDescriptor::label)
+            .unwrap_or_else(|| t!("settings.effect.missing", key = key).into_owned()),
+    };
+    let client = cx.entity().downgrade();
+    Button::new("settings-effect")
+        .small()
+        .label(label)
+        .dropdown_caret(true)
+        .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+            let reset = client.clone();
+            menu = menu.item(
+                PopupMenuItem::new(t!("settings.effect.none").into_owned())
+                    .checked(selected.is_none())
+                    .on_click(move |_, _, cx| {
+                        let _ = reset.update(cx, |client, cx| {
+                            if let Some(settings) = &mut client.settings {
+                                settings.draft.effect.active = None;
+                            }
+                            cx.notify();
+                        });
+                    }),
+            );
+            for descriptor in crate::app::effect::catalog() {
+                let target = client.clone();
+                let key = descriptor.key;
+                let is_selected = selected.as_deref() == Some(key);
+                menu = menu.item(
+                    PopupMenuItem::new(descriptor.label())
+                        .checked(is_selected)
+                        .on_click(move |_, _, cx| {
+                            let _ = target.update(cx, |client, cx| {
+                                if let Some(settings) = &mut client.settings {
+                                    settings.draft.effect.active = Some(key.to_owned());
                                 }
                                 cx.notify();
                             });

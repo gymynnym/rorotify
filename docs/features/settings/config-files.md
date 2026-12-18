@@ -47,6 +47,8 @@ Some settings take effect on the next lifecycle event rather than retroactively:
 | `appearance.background_blur` | Window background blur |
 | `appearance.animations` | App-wide animations. The default `true` respects the OS reduced-motion setting; `false` disables animations. |
 | `themes.light`, `themes.dark` | Light/dark theme preset names defined in `themes.toml`. When empty, the default theme is used. Legacy `[colorscheme]` is still accepted as an alias. |
+| `effect.active` | [Effect selection](../design/effects.md#selection-and-configuration) |
+| `effect.<effect_key>.*` | Per-effect parameters; see the [effect specification](../design/effects.md) for supported keys and ranges |
 | `sidebars.library.collapsed`, `sidebars.queue.collapsed` | Collapsed state of each sidebar |
 | `sidebars.library.width`, `sidebars.queue.width` | Expanded sidebar width, `160`–`480` |
 | `library.home_destination` | Destination opened by the sidebar home button: `explore`, `albums` (default), `playlists`, or `liked_songs` |
@@ -68,7 +70,7 @@ UI zoom (`window.zoom`) can be adjusted from the Window/Appearance settings or w
 
 ## Themes (`themes.toml`)
 
-You can define multiple custom themes in `~/.config/rorotify/themes.toml` using `[<name>.light]` and `[<name>.dark]` sections. See the [themes example](../../../apps/client/config/themes.example.toml). Each section supports color fields (`*_color`), corner radius (`radius` and `radius_lg`, `0`–`32` px), and shadows (`shadow`, `true` or `false`).
+You can define multiple custom themes in `~/.config/rorotify/themes.toml` using `[<name>.light]` and `[<name>.dark]` sections. See the [themes example](../../../apps/client/config/themes.example.toml), which includes `[christmas.light]` and `[christmas.dark]` presets combining green, red, black, and white accents. Theme selection is independent of [effects](../design/effects.md). Each section supports color fields (`*_color`), corner radius (`radius` and `radius_lg`, `0`–`32` px), and shadows (`shadow`, `true` or `false`).
 
 ```toml
 [catppuccin-mocha.dark]

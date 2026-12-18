@@ -6,6 +6,7 @@ mod artwork;
 mod components;
 mod credentials;
 mod cursor;
+pub(crate) mod effect;
 mod gam;
 mod keybindings;
 mod layout;
@@ -78,6 +79,7 @@ pub struct Client {
     library_region: Entity<layout::LibraryPanel>,
     player_region: Entity<playback::regions::Player>,
     queue_region: Entity<playback::regions::QueuePanel>,
+    effect: Option<Entity<effect::EffectHost>>,
 }
 
 impl Client {
@@ -89,6 +91,7 @@ impl Client {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.on_app_quit(|client, _| {
+            client.effect.take();
             client.auth_login.take();
             client.gam.connection.take();
             client.flush_config();
@@ -219,7 +222,9 @@ impl Client {
             library_region,
             player_region,
             queue_region,
+            effect: None,
         };
+        client.sync_effect(cx);
         client.init_updater(cx);
         client
     }

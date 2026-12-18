@@ -27,7 +27,7 @@ Rorotify는 Rust와 GPUI Kit 기반의 low-memory 네이티브 Spotify 클라이
 | 한글 기능명 | 영문 기능명 | 설명 |
 | --- | --- | --- |
 | 연동 | [Integration](features/integration/_index.ko-KR.md) | 클라이언트를 Spotify Web API와 Soloist에 연동한다. |
-| 디자인 | [Design](features/design/_index.ko-KR.md) | 화면 배치, 색상 테마, 글꼴과 배경 효과를 정의한다. |
+| 디자인 | [Design](features/design/_index.ko-KR.md) | 화면 배치, 색상 테마, 글꼴, 배경 흐림, 불투명도와 이펙트를 정의한다. |
 | 설정 | [Settings](features/settings/_index.ko-KR.md) | 로컬 설정 파일을 사용한다. |
 | 재생 | [Playback](features/playback/_index.ko-KR.md) | 재생을 제어하고 현재 곡을 표시하며 자체 대기열을 관리한다. |
 | 라이브러리 | [Library](features/library/_index.ko-KR.md) | 앨범과 플레이리스트를 탐색하고, 앨범과 곡을 검색한다. |

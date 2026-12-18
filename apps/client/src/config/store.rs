@@ -248,6 +248,20 @@ fn merge_changes(
             target.remove(key);
             continue;
         };
+        if let toml::Value::Table(new_table) = value {
+            if !target.contains_key(key) {
+                let mut table = toml_edit::Table::new();
+                table.set_implicit(false);
+                target.insert(key, Item::Table(table));
+            }
+            let section = target
+                .get_mut(key)
+                .and_then(Item::as_table_like_mut)
+                .with_context(|| t!("config.error.invalid_schema"))?;
+            let empty = toml::Table::new();
+            merge_changes(section, &empty, new_table, &empty)?;
+            continue;
+        }
         let mut replacement = value.serialize(ValueSerializer::new())?;
         if let Some(existing) = target.get_mut(key).and_then(Item::as_value_mut) {
             *replacement.decor_mut() = existing.decor().clone();
@@ -680,5 +694,75 @@ mod tests {
             assert!(!store.is_blocked());
             assert_eq!(store.value.updates.check_on_startup, enabled);
         }
+    }
+
+    #[test]
+    fn effect_defaults_to_none_and_persists_keys_and_clearing() {
+        let fixture = Fixture::new();
+        fs::write(fixture.path(), "[appearance]\ntheme = \"dark\"\n").unwrap();
+        let mut store = ConfigStore::from_path(fixture.path());
+        assert_eq!(store.value.effect.active, None);
+
+        store.value.effect.active = Some("christmas-2026".into());
+        store.save().unwrap();
+        store = ConfigStore::from_path(fixture.path());
+        assert!(!store.is_blocked());
+        assert_eq!(store.value.effect.active.as_deref(), Some("christmas-2026"));
+
+        store.value.effect.active = None;
+        store.save().unwrap();
+        store = ConfigStore::from_path(fixture.path());
+        assert!(!store.is_blocked());
+        assert_eq!(store.value.effect.active, None);
+
+        fs::write(fixture.path(), "[effect]\nactive = \"retired-season\"\n").unwrap();
+        store = ConfigStore::from_path(fixture.path());
+        assert!(!store.is_blocked());
+        assert_eq!(store.value.effect.active.as_deref(), Some("retired-season"));
+    }
+
+    #[test]
+    fn effect_per_key_options_persist_as_standard_toml_tables_and_validate_bounds() {
+        let fixture = Fixture::new();
+        fs::write(fixture.path(), "[effect]\nactive = \"christmas-2026\"\n").unwrap();
+        let mut store = ConfigStore::from_path(fixture.path());
+        assert!(!store.is_blocked());
+        assert!(store.value.effect.options_for("christmas-2026").is_none());
+
+        store
+            .value
+            .effect
+            .set_number("christmas-2026", "snow_intensity", 0.9);
+        store
+            .value
+            .effect
+            .set_number("christmas-2026", "wind_strength", 0.8);
+        store
+            .value
+            .effect
+            .set_number("christmas-2026", "wind_gustiness", 0.3);
+        store
+            .value
+            .effect
+            .set_number("christmas-2026", "light_density", 1.0);
+        store.save().unwrap();
+
+        let saved_text = fs::read_to_string(fixture.path()).unwrap();
+        assert!(saved_text.contains("[effect.christmas-2026]"));
+        let reloaded = ConfigStore::from_path(fixture.path());
+        assert!(!reloaded.is_blocked());
+        let table = reloaded.value.effect.options_for("christmas-2026").unwrap();
+        assert_eq!(table["snow_intensity"].as_float(), Some(0.9));
+        assert_eq!(table["wind_strength"].as_float(), Some(0.8));
+        assert_eq!(table["wind_gustiness"].as_float(), Some(0.3));
+        assert_eq!(table["light_density"].as_float(), Some(1.0));
+
+        fs::write(
+            fixture.path(),
+            "[effect]\nactive = \"christmas-2026\"\n[effect.christmas-2026]\nsnow_intensity = 1.5\n",
+        )
+        .unwrap();
+        let invalid = ConfigStore::from_path(fixture.path());
+        assert!(invalid.is_blocked());
     }
 }

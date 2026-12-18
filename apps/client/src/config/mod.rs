@@ -8,6 +8,7 @@ pub(crate) use store::ConfigStore;
 use anyhow::{Result, ensure};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -16,6 +17,7 @@ pub(crate) struct Config {
     pub appearance: Appearance,
     #[serde(alias = "colorscheme")]
     pub themes: ThemeSelection,
+    pub effect: Effect,
     pub sidebars: Sidebars,
     pub library: Library,
     pub playback: Playback,
@@ -114,7 +116,8 @@ impl Config {
             0.,
             1.,
             &t!("config.error.progress_width"),
-        )
+        )?;
+        crate::app::effect::validate_options(&self.effect.options)
     }
 }
 
@@ -123,6 +126,69 @@ impl Config {
 pub(crate) struct ThemeSelection {
     pub light: String,
     pub dark: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Effect {
+    #[serde(
+        default,
+        serialize_with = "serialize_optional_key",
+        deserialize_with = "deserialize_optional_key"
+    )]
+    pub active: Option<String>,
+    #[serde(flatten)]
+    pub options: BTreeMap<String, toml::Value>,
+}
+
+impl Default for Effect {
+    fn default() -> Self {
+        Self {
+            active: None,
+            options: crate::app::effect::default_options(),
+        }
+    }
+}
+
+impl Effect {
+    pub fn options_for(&self, key: &str) -> Option<&toml::Table> {
+        self.options.get(key)?.as_table()
+    }
+
+    pub fn set_number(&mut self, effect_key: &str, setting_key: &str, value: f64) {
+        let entry = self
+            .options
+            .entry(effect_key.to_owned())
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+        if !entry.is_table() {
+            *entry = toml::Value::Table(toml::Table::new());
+        }
+        if let Some(table) = entry.as_table_mut() {
+            table.insert(setting_key.to_owned(), toml::Value::Float(value));
+        }
+    }
+}
+
+fn serialize_optional_key<S>(
+    value: &Option<String>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.serialize_str(value.as_deref().unwrap_or(""))
+}
+
+fn deserialize_optional_key<'de, D>(
+    deserializer: D,
+) -> std::result::Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<String>::deserialize(deserializer)?;
+    Ok(raw
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty()))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -2,7 +2,7 @@ use anyhow::{Context as _, Result};
 use gpui::{App, AppContext, Context, Entity, Subscription, Window};
 use gpui_kit::component::{combobox::ComboboxEvent, input::InputState, slider::SliderState};
 use rust_i18n::t;
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use crate::{
     app::{Client, Overlay},
@@ -81,6 +81,7 @@ pub(in crate::app) struct Settings {
     pub library_width: Entity<SliderState>,
     pub queue_width: Entity<SliderState>,
     pub progress_width: Entity<SliderState>,
+    pub effect_sliders: BTreeMap<(&'static str, &'static str), Entity<SliderState>>,
     pub error: Option<String>,
     _observations: Vec<Subscription>,
 }
@@ -186,6 +187,21 @@ impl Settings {
                 .step(0.01)
                 .default_value(config.playback.progress_bar_size)
         });
+        let mut effect_sliders = BTreeMap::new();
+        for descriptor in crate::app::effect::catalog() {
+            let table = config.effect.options_for(descriptor.key);
+            for spec in descriptor.settings {
+                let initial = spec.read_f32(table);
+                let slider = cx.new(|_| {
+                    SliderState::new()
+                        .min(spec.min)
+                        .max(spec.max)
+                        .step(spec.step)
+                        .default_value(initial)
+                });
+                effect_sliders.insert((descriptor.key, spec.key), slider);
+            }
+        }
         let mut observations: Vec<Subscription> = [
             &window_zoom,
             &font_size,
@@ -195,6 +211,7 @@ impl Settings {
             &progress_width,
         ]
         .into_iter()
+        .chain(effect_sliders.values())
         .map(|slider| cx.observe(slider, |_, _, cx| cx.notify()))
         .collect();
         observations.push(cx.observe(&gam_username, |_, _, cx| cx.notify()));
@@ -232,6 +249,7 @@ impl Settings {
             library_width,
             queue_width,
             progress_width,
+            effect_sliders,
             error: None,
             _observations: observations,
         }
@@ -291,6 +309,20 @@ impl Settings {
         value.sidebars.library.width = self.library_width.read(cx).value().start();
         value.sidebars.queue.width = self.queue_width.read(cx).value().start();
         value.playback.progress_bar_size = self.progress_width.read(cx).value().start();
+        for descriptor in crate::app::effect::catalog() {
+            let original_table = self.original.effect.options_for(descriptor.key);
+            for spec in descriptor.settings {
+                let Some(slider) = self.effect_sliders.get(&(descriptor.key, spec.key)) else {
+                    continue;
+                };
+                let quantized = spec.quantize(slider.read(cx).value().start());
+                let initial = spec.quantize(spec.read_f32(original_table));
+                let existed = original_table.is_some_and(|table| table.contains_key(spec.key));
+                if quantized != initial || existed {
+                    value.effect.set_number(descriptor.key, spec.key, quantized);
+                }
+            }
+        }
         value.validate()?;
         Ok(value)
     }

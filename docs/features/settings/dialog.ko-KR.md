@@ -4,7 +4,7 @@
 
 상단바 우측의 설정 버튼이나 `Cmd+,`(Windows/Linux는 `Ctrl+,`)로 설정 화면을 연다. 탭별로 다음 설정과 작업을 지원한다.
 
-- **화면**: `appearance`, `themes`, `library`
+- **화면**: `appearance`, `themes`, [`effect`](../design/effects.ko-KR.md#선택과-설정), `library`
 - **창**: `window`, `sidebars`
 - **재생**: `playback` 설정, [재생 기기 선택](../playback/device-selection.ko-KR.md), [음원 재생 품질](../integration/soloist.ko-KR.md#음원-재생-품질), [Soloist 설치와 업데이트](../integration/soloist.ko-KR.md)
 - **성능**: `cache`

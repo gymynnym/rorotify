@@ -348,12 +348,15 @@ fg_color = "#eceff4"
             "kanagawa-dragon",
             "everforest",
             "github",
+            "christmas",
         ] {
             assert!(
                 entries.contains_key(expected),
                 "missing bundled theme {expected}"
             );
         }
+        assert!(entries["christmas"].light.is_some());
+        assert!(entries["christmas"].dark.is_some());
         let mut config = ThemeConfig::default();
         entries["catppuccin-mocha"]
             .dark

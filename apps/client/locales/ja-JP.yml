@@ -283,6 +283,12 @@ settings:
     dark: "ダーク"
     missing: "%{name} (なし)"
     hint: "~/.config/rorotify/themes.toml に [<名前>.light] または [<名前>.dark] テーマを追加できます。"
+  effect:
+    section: "エフェクト"
+    active: "使用するエフェクト"
+    none: "オフ"
+    missing: "%{key} (なし)"
+    empty: "利用できるエフェクトはありません。"
   sidebars:
     section: "サイドバー"
     collapse_library: "ライブラリを折りたたむ"
@@ -563,3 +569,11 @@ update:
     later: "あとで"
     install_and_restart: "アップデートして再起動"
     open_release: "リリースページを開く"
+
+effect:
+  christmas_2026: "クリスマス 2026"
+  christmas_2026_options:
+    snow_intensity: "降雪量"
+    wind_strength: "風の強さ"
+    wind_gustiness: "風の不規則さ"
+    light_density: "光の数"
