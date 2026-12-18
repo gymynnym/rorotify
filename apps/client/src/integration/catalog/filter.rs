@@ -151,6 +151,9 @@ mod tests {
             subtitle: String::new(),
             artwork_url: None,
             total: Some(4),
+            owner_id: None,
+            collaborative: false,
+            snapshot_id: None,
         });
         let mut cache = CatalogCache::default();
         cache

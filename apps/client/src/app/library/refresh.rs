@@ -340,6 +340,8 @@ impl Client {
         self.library.sync_saved_status();
         if tab == LibraryTab::Albums {
             self.library.mark_saved_albums_from_shelf();
+        } else {
+            self.library.sync_playlists_cache_from_shelf();
         }
         self.library.request_artwork(cx);
     }
@@ -420,6 +422,9 @@ mod tests {
                         subtitle: String::new(),
                         artwork_url: None,
                         total: None,
+                        owner_id: None,
+                        collaborative: false,
+                        snapshot_id: None,
                     })
                 })
                 .collect(),

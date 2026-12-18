@@ -14,6 +14,7 @@ pub(crate) mod auth;
 mod backoff;
 mod catalog;
 mod library;
+mod playlist;
 mod track;
 pub(crate) use library::is_valid_library_uri;
 use rorotify_core::{Device, PlaybackState};
@@ -116,6 +117,9 @@ impl Spotify {
                     if method != Method::GET && path.starts_with("me/library") {
                         bail!("{}", t!("integration.spotify.library_modify_forbidden"))
                     }
+                    if method != Method::GET && path.starts_with("playlists/") {
+                        bail!("{}", t!("integration.spotify.playlist_modify_forbidden"))
+                    }
                     bail!("{}", t!("integration.spotify.read_forbidden"))
                 }
                 StatusCode::NOT_FOUND => {
@@ -188,8 +192,9 @@ impl Spotify {
         backoff::get(&self.credentials.state_path, path).map(|limit| limit.until)
     }
 
-    pub fn user_profile(&mut self) -> Result<(String, Option<String>)> {
+    pub fn user_profile(&mut self) -> Result<(String, String, Option<String>)> {
         let value: Value = self.request(Method::GET, "me", None)?.json()?;
+        let id = value["id"].as_str().unwrap_or_default().to_owned();
         let name = value["display_name"]
             .as_str()
             .filter(|name| !name.is_empty())
@@ -199,7 +204,7 @@ impl Spotify {
         let avatar = value["images"]
             .as_array()
             .and_then(|images| track::album_artwork_url(images));
-        Ok((name, avatar))
+        Ok((id, name, avatar))
     }
 
     pub fn devices(&mut self) -> Result<Vec<Device>> {

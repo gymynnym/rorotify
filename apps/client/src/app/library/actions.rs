@@ -208,11 +208,14 @@ pub(super) fn song_controls(
     song: &Song,
     index: usize,
     enabled: bool,
+    removable_playlist: Option<(&str, bool)>,
     cx: &mut Context<Client>,
 ) -> Div {
     let play = song.clone();
     let enqueue = song.clone();
     let uri = song.track.uri.clone();
+    let playlist_uri = song.track.uri.clone();
+    let remove_uri = song.track.uri.clone();
     let likeable = !song.unavailable && is_valid_library_uri(&uri);
     let liked = likeable && library.is_track_liked(&uri);
     let like_busy = likeable && library.is_saved_busy(&uri);
@@ -222,6 +225,7 @@ pub(super) fn song_controls(
         t!("library.like_track")
     }
     .into_owned();
+    let removable = removable_playlist.map(|(id, busy)| (id.to_owned(), busy));
     h_flex()
         .flex_shrink_0()
         .gap_1()
@@ -238,6 +242,18 @@ pub(super) fn song_controls(
             .on_click(cx.listener(move |client, _, _, cx| {
                 cx.stop_propagation();
                 client.toggle_track_liked(uri.clone(), cx);
+            })),
+        )
+        .child(
+            icon_button(
+                ("library-add-to-playlist", index),
+                IconName::ListPlus,
+                t!("library.add_to_playlist").into_owned(),
+            )
+            .disabled(!likeable)
+            .on_click(cx.listener(move |client, event: &gpui::ClickEvent, _, cx| {
+                cx.stop_propagation();
+                client.open_playlist_picker(playlist_uri.clone(), event.position(), false, cx);
             })),
         )
         .child(
@@ -264,6 +280,20 @@ pub(super) fn song_controls(
                 client.library_song(&enqueue, QueueAction::Enqueue, cx);
             })),
         )
+        .when_some(removable, |row, (playlist_id, busy)| {
+            row.child(
+                icon_button(
+                    ("library-remove-from-playlist", index),
+                    IconName::ListMinus,
+                    t!("library.remove_from_playlist").into_owned(),
+                )
+                .disabled(!likeable || busy)
+                .on_click(cx.listener(move |client, _, _, cx| {
+                    cx.stop_propagation();
+                    client.remove_track_from_playlist(playlist_id.clone(), remove_uri.clone(), cx);
+                })),
+            )
+        })
 }
 
 pub(super) fn collection_controls(

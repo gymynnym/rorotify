@@ -4,7 +4,8 @@ use crate::{
         Client,
         cursor::{Section, Target},
     },
-    integration::catalog::{Item, Location},
+    config::keybindings::Command,
+    integration::catalog::{Item, Location, is_valid_library_uri},
 };
 use gpui::{Context, UniformListScrollHandle, Window};
 
@@ -82,6 +83,46 @@ impl Client {
             return 1;
         }
         grid_dimensions(window, self.sidebar_widths(window).total()).1
+    }
+
+    pub(in crate::app) fn library_command(
+        &mut self,
+        target: Target,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match command {
+            Command::Play => self.library_target(target, false, window, cx),
+            Command::Enqueue => self.library_target(target, true, window, cx),
+            Command::Remove => {
+                if let Target::Item(index) = target
+                    && !self.library.pending_page()
+                    && !self.library.main_has_liked_songs()
+                {
+                    let user_id = self.playback.user_id().map(str::to_owned);
+                    if let Some(playlist_id) = self
+                        .library
+                        .can_remove_from_playlist(user_id.as_deref())
+                        .map(|playlist| playlist.id.clone())
+                        && let Some(Item::Song(song)) = self.library.page.items.get(index)
+                        && !song.unavailable
+                        && is_valid_library_uri(&song.track.uri)
+                    {
+                        self.remove_track_from_playlist(playlist_id, song.track.uri.clone(), cx);
+                    }
+                }
+            }
+            Command::Move => {
+                if let Target::Item(index) = target
+                    && !self.library.pending_page()
+                    && !self.library.main_has_liked_songs()
+                {
+                    self.start_playlist_move(index, cx);
+                }
+            }
+            _ => {}
+        }
     }
 
     pub(in crate::app) fn library_target(

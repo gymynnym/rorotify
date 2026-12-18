@@ -37,6 +37,9 @@ impl Playback {
                 subtitle: track.artist.clone(),
                 artwork_url: track.artwork_url.clone(),
                 total: None,
+                owner_id: None,
+                collaborative: false,
+                snapshot_id: None,
             },
         ))
     }

@@ -15,6 +15,18 @@ pub struct Collection {
     pub subtitle: String,
     pub artwork_url: Option<String>,
     pub total: Option<usize>,
+    pub owner_id: Option<String>,
+    pub collaborative: bool,
+    pub snapshot_id: Option<String>,
+}
+
+impl Collection {
+    pub fn is_editable_by(&self, user_id: Option<&str>) -> bool {
+        self.kind == CollectionKind::Playlist
+            && !self.id.is_empty()
+            && (self.collaborative
+                || user_id.is_some_and(|id| !id.is_empty() && self.owner_id.as_deref() == Some(id)))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

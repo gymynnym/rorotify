@@ -9,6 +9,9 @@ fn album() -> Collection {
         subtitle: "Artist".into(),
         artwork_url: Some("https://i.scdn.co/image/test".into()),
         total: Some(2),
+        owner_id: None,
+        collaborative: false,
+        snapshot_id: None,
     }
 }
 

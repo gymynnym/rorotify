@@ -236,6 +236,21 @@ fn collection(value: &Value, kind: CollectionKind) -> Collection {
                 .or_else(|| value["tracks"]["total"].as_u64()),
         }
         .map(|n| n as usize),
+        owner_id: match kind {
+            CollectionKind::Playlist => value["owner"]["id"]
+                .as_str()
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned),
+            CollectionKind::Album => None,
+        },
+        collaborative: kind == CollectionKind::Playlist && value["collaborative"] == true,
+        snapshot_id: match kind {
+            CollectionKind::Playlist => value["snapshot_id"]
+                .as_str()
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned),
+            CollectionKind::Album => None,
+        },
     }
 }
 

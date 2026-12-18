@@ -28,8 +28,10 @@ pub(super) fn grid_dimensions(window: &Window, sidebar_width: f32) -> (f32, usiz
     (width, (width / 164.).floor().max(1.) as usize)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render(
     library: &Library,
+    user_id: Option<&str>,
     available: bool,
     library_collapsed: bool,
     queue_collapsed: bool,
@@ -430,7 +432,7 @@ pub(crate) fn render(
                 view.child(enter(
                     "table-entry",
                     Surface::Page,
-                    super::table::render(library, width, cx),
+                    super::table::render(library, user_id, width, cx),
                 ))
             } else {
                 view.child(enter(
@@ -596,6 +598,9 @@ mod tests {
             subtitle: String::new(),
             artwork_url: None,
             total: None,
+            owner_id: None,
+            collaborative: false,
+            snapshot_id: None,
         }
     }
 

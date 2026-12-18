@@ -40,6 +40,7 @@ pub(super) struct Playback {
     api_errors: std::collections::BTreeMap<crate::integration::playback::ApiOperation, String>,
     busy: bool,
     queue_visible: std::ops::Range<usize>,
+    user_id: Option<String>,
     user_name: Option<String>,
     user_avatar: Option<String>,
     gam: Option<shared::SharedPlayback>,

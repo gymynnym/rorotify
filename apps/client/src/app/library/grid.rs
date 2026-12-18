@@ -311,7 +311,7 @@ fn card(
                 let play = song.clone();
                 let enabled = available && library.collection_action.is_none() && !song.unavailable;
                 card.child(super::actions::song_controls(
-                    library, song, index, enabled, cx,
+                    library, song, index, enabled, None, cx,
                 ))
                 .on_click(cx.listener(
                     move |client, event: &gpui::ClickEvent, _, cx| {

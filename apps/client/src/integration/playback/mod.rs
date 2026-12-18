@@ -52,6 +52,7 @@ pub enum PlaybackEvent {
     State(PlaybackState),
     Devices(Vec<Device>),
     User {
+        id: String,
         name: String,
         avatar: Option<String>,
     },

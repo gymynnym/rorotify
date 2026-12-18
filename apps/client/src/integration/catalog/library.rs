@@ -12,7 +12,27 @@ use crate::integration::{credentials::Credentials, spotify::Spotify};
 
 pub enum LibraryAction {
     CheckSaved(Vec<String>),
-    SetSaved { uri: String, saved: bool },
+    SetSaved {
+        uri: String,
+        saved: bool,
+    },
+    AddPlaylistTrack {
+        playlist_id: String,
+        playlist_title: String,
+        uri: String,
+    },
+    RemovePlaylistTrack {
+        playlist_id: String,
+        uri: String,
+        snapshot_id: Option<String>,
+    },
+    ReorderPlaylistTrack {
+        playlist_id: String,
+        from: usize,
+        to: usize,
+        snapshot_id: Option<String>,
+    },
+    LoadPlaylists,
 }
 
 pub enum LibraryActionEvent {
@@ -25,6 +45,20 @@ pub enum LibraryActionEvent {
         saved: bool,
         result: Result<(), String>,
     },
+    PlaylistTrackAdded {
+        playlist_id: String,
+        playlist_title: String,
+        result: Result<Option<String>, String>,
+    },
+    PlaylistTrackRemoved {
+        playlist_id: String,
+        result: Result<Option<String>, String>,
+    },
+    PlaylistTrackReordered {
+        playlist_id: String,
+        result: Result<Option<String>, String>,
+    },
+    PlaylistsLoaded(Result<Vec<super::Collection>, String>),
 }
 
 pub struct LibraryWorker {
@@ -70,6 +104,68 @@ impl LibraryWorker {
                             .map_err(|error| error.to_string());
                         LibraryActionEvent::SavedUpdated { uri, saved, result }
                     }
+                    LibraryAction::AddPlaylistTrack {
+                        playlist_id,
+                        playlist_title,
+                        uri,
+                    } => {
+                        let uris = [uri];
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| spotify.add_playlist_items(&playlist_id, &uris))
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistTrackAdded {
+                            playlist_id,
+                            playlist_title,
+                            result,
+                        }
+                    }
+                    LibraryAction::RemovePlaylistTrack {
+                        playlist_id,
+                        uri,
+                        snapshot_id,
+                    } => {
+                        let uris = [uri];
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| {
+                                spotify.remove_playlist_items(
+                                    &playlist_id,
+                                    &uris,
+                                    snapshot_id.as_deref(),
+                                )
+                            })
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistTrackRemoved {
+                            playlist_id,
+                            result,
+                        }
+                    }
+                    LibraryAction::ReorderPlaylistTrack {
+                        playlist_id,
+                        from,
+                        to,
+                        snapshot_id,
+                    } => {
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| {
+                                spotify.reorder_playlist_item(
+                                    &playlist_id,
+                                    from,
+                                    to,
+                                    snapshot_id.as_deref(),
+                                )
+                            })
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistTrackReordered {
+                            playlist_id,
+                            result,
+                        }
+                    }
+                    LibraryAction::LoadPlaylists => {
+                        let result = ensure_api(&mut api)
+                            .and_then(load_all_playlists)
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistsLoaded(result)
+                    }
                 };
                 if events.send_blocking(event).is_err() {
                     break;
@@ -104,6 +200,75 @@ impl LibraryWorker {
             .try_send(LibraryAction::SetSaved { uri, saved })
             .is_ok()
     }
+
+    pub fn add_playlist_track(
+        &self,
+        playlist_id: String,
+        playlist_title: String,
+        uri: String,
+    ) -> bool {
+        self.requests
+            .try_send(LibraryAction::AddPlaylistTrack {
+                playlist_id,
+                playlist_title,
+                uri,
+            })
+            .is_ok()
+    }
+
+    pub fn remove_playlist_track(
+        &self,
+        playlist_id: String,
+        uri: String,
+        snapshot_id: Option<String>,
+    ) -> bool {
+        self.requests
+            .try_send(LibraryAction::RemovePlaylistTrack {
+                playlist_id,
+                uri,
+                snapshot_id,
+            })
+            .is_ok()
+    }
+
+    pub fn reorder_playlist_track(
+        &self,
+        playlist_id: String,
+        from: usize,
+        to: usize,
+        snapshot_id: Option<String>,
+    ) -> bool {
+        self.requests
+            .try_send(LibraryAction::ReorderPlaylistTrack {
+                playlist_id,
+                from,
+                to,
+                snapshot_id,
+            })
+            .is_ok()
+    }
+
+    pub fn load_playlists(&self) -> bool {
+        self.requests.try_send(LibraryAction::LoadPlaylists).is_ok()
+    }
+}
+
+fn load_all_playlists(spotify: &mut Spotify) -> anyhow::Result<Vec<super::Collection>> {
+    let mut playlists = Vec::new();
+    let mut offset = 0;
+    for _ in 0..20 {
+        let page = spotify.catalog(&super::Location::Playlists, offset)?;
+        for item in page.items {
+            if let super::Item::Collection(collection) = item {
+                playlists.push(collection);
+            }
+        }
+        let Some(next) = page.next else {
+            break;
+        };
+        offset = next;
+    }
+    Ok(playlists)
 }
 
 fn ensure_api(slot: &mut Option<Spotify>) -> anyhow::Result<&mut Spotify> {

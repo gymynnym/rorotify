@@ -40,6 +40,8 @@ forward = ["shift-l"]
 [library]
 enqueue = ["a"]
 play = ["enter"]
+remove = ["x"]
+move = ["m"]
 
 [queue]
 remove = ["x"]

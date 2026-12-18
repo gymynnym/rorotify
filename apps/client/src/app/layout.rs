@@ -61,8 +61,12 @@ impl Render for Client {
                 .into_any_element();
         }
         self.sync_preferences(cx);
+        self.validate_playlist_move();
         self.reconcile_cursor(window);
         self.notify_queue_cursor(cx);
+        let playlist_picker = (self.overlay == Overlay::None)
+            .then(|| self.render_playlist_picker(window, cx))
+            .flatten();
         let content = v_flex()
             .relative()
             .size_full()
@@ -115,8 +119,12 @@ impl Render for Client {
                     if client.overlay != Overlay::None {
                         return;
                     }
-                    if client.cursor.active.is_some() || client.cursor.moving.is_some() {
+                    if client.cursor.active.is_some()
+                        || client.cursor.moving.is_some()
+                        || client.library.playlist_moving()
+                    {
                         client.cursor.dismiss(None);
+                        client.library.cancel_playlist_move();
                         cx.notify();
                     }
                     if let Some(forward) = history_direction(event.button) {
@@ -126,6 +134,7 @@ impl Render for Client {
                 },
             ))
             .child(content)
+            .when_some(playlist_picker, |element, picker| element.child(picker))
             .when(self.overlay != Overlay::None, |element| {
                 element.child(self.overlay(window, cx))
             })
@@ -245,6 +254,7 @@ impl Render for LibraryPanel {
                     ))
                     .child(library::render(
                         &client.library,
+                        client.playback.user_id(),
                         client.playback.queue_available(),
                         client.library_collapsed,
                         client.queue_collapsed,

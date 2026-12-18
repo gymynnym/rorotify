@@ -74,6 +74,14 @@ impl Client {
             }
             return;
         }
+        if self.library.playlist_picker_open() {
+            if key.key == "escape" && key.modifiers == Default::default() && !event.is_held {
+                self.close_playlist_picker(cx);
+                self.focus.focus(window, cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
         if !self.focus.is_focused(window) {
             if self.library.search_focused(window, cx) && key.key == "escape" {
                 self.focus.focus(window, cx);
@@ -95,7 +103,8 @@ impl Client {
         use Command::*;
         let section = self.cursor.active.unwrap_or(Section::Main);
         let current = self.cursor.current();
-        let scopes = scopes(section, current, self.cursor.moving.is_some());
+        let moving = self.cursor.moving.is_some() || self.library.playlist_moving();
+        let scopes = scopes(section, current, moving);
         let Some((scope, command)) = self.bindings.lookup(key, scopes) else {
             return;
         };
@@ -123,11 +132,15 @@ impl Client {
             self.queue_key(command, cx);
             return;
         }
+        if self.library.playlist_moving() {
+            self.playlist_move_key(command, cx);
+            return;
+        }
         match scope {
             Scope::Queue => self.queue_key(command, cx),
             Scope::Library => {
                 if let Some(target) = current {
-                    self.library_target(target, command == Enqueue, window, cx);
+                    self.library_command(target, command, window, cx);
                 }
             }
             Scope::Playback => self.player_key(command, window, cx),

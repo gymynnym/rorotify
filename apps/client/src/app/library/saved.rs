@@ -277,6 +277,7 @@ impl Client {
                 }
                 self.notify_playback(cx);
             }
+            other => self.apply_playlist_action_event(other, cx),
         }
     }
 }

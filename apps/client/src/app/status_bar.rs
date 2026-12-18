@@ -400,10 +400,7 @@ impl Client {
 
     pub(super) fn status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let alert = self.status_item().map(|item| self.status_alert(item, cx));
-        let move_hint = self
-            .cursor
-            .moving
-            .is_some()
+        let move_hint = (self.cursor.moving.is_some() || self.library.playlist_moving())
             .then(|| self.bindings.move_hint());
         let left_area = h_flex()
             .w_full()

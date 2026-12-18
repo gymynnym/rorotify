@@ -201,6 +201,9 @@ mod tests {
             subtitle: String::new(),
             artwork_url: None,
             total: None,
+            owner_id: None,
+            collaborative: false,
+            snapshot_id: None,
         }
     }
 

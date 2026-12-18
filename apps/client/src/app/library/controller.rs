@@ -160,6 +160,7 @@ impl Library {
             search_delay: None,
             album_lookup: None,
             saved: Default::default(),
+            playlist_edit: Default::default(),
             mutation_worker,
             _mutation_events: mutation_task,
         };
@@ -212,6 +213,7 @@ impl Library {
 
     fn reset_page(&mut self, cx: &mut Context<Client>) {
         self.connection.cancel_load();
+        self.cancel_playlist_move();
         self.loading = None;
         self.filter_progress = None;
         self.visible = 0..0;
@@ -234,6 +236,7 @@ impl Library {
 
     fn restore_list(&mut self, list: SavedList, cx: &mut Context<Client>) {
         self.connection.cancel_load();
+        self.cancel_playlist_move();
         self.loading = None;
         self.requested_offset = 0;
         self.filter_progress = None;
@@ -253,6 +256,7 @@ impl Library {
         self.navigation.discard_lists();
         self.shelves = Default::default();
         self.saved.clear();
+        self.playlist_edit.clear();
         self.mutation_worker.invalidate();
         self.connection.invalidate_cache();
         self.shelf_connection.invalidate_cache();

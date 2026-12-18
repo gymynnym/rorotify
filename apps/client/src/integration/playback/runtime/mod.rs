@@ -64,11 +64,11 @@ pub(super) fn run(
         devices_at: Instant::now(),
         reconnect_at: Instant::now(),
     };
-    let (name, avatar) = runtime
+    let (id, name, avatar) = runtime
         .api
         .user_profile()
         .with_context(|| t!("integration.runtime.profile_failed"))?;
-    runtime.emit(PlaybackEvent::User { name, avatar });
+    runtime.emit(PlaybackEvent::User { id, name, avatar });
     runtime.emit(PlaybackEvent::Status(
         t!("playback.status.connecting_spotify").into_owned(),
     ));

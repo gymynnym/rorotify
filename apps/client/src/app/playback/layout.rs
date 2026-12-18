@@ -31,6 +31,9 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         .map(|t| t.uri.as_str())
         .filter(|uri| is_valid_library_uri(uri))
         .map(str::to_owned);
+    let playlist_track = track
+        .filter(|t| is_valid_library_uri(&t.uri))
+        .map(|t| t.uri.clone());
     let album = playback.playing_album();
     let save_album_id = album
         .as_ref()
@@ -56,8 +59,8 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         .border_color(colors.border)
         .child(
             h_flex()
-                .w(ui_size(296.))
-                .max_w(gpui::relative(0.27))
+                .w(ui_size(324.))
+                .max_w(gpui::relative(0.29))
                 .min_w_0()
                 .gap_3()
                 .child(crate::app::artwork::render(playback.artwork_url(), 42., cx))
@@ -181,6 +184,26 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
                                     .on_click(cx.listener(
                                         move |client, _, _, cx| {
                                             client.toggle_album_saved(album_id.clone(), cx);
+                                        },
+                                    )),
+                                )
+                            })
+                            .when_some(playlist_track, |actions, uri| {
+                                actions.child(
+                                    icon_button(
+                                        "now-playing-add-to-playlist",
+                                        IconName::ListPlus,
+                                        t!("library.add_to_playlist").into_owned(),
+                                    )
+                                    .target(Target::AddToPlaylist, cx)
+                                    .on_click(cx.listener(
+                                        move |client, event: &gpui::ClickEvent, _, cx| {
+                                            client.open_playlist_picker(
+                                                uri.clone(),
+                                                event.position(),
+                                                true,
+                                                cx,
+                                            );
                                         },
                                     )),
                                 )
@@ -338,8 +361,8 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
         )
         .child(
             h_flex()
-                .w(ui_size(296.))
-                .max_w(gpui::relative(0.27))
+                .w(ui_size(324.))
+                .max_w(gpui::relative(0.29))
                 .min_w_0()
                 .justify_end()
                 .child(volume::render(playback, volume, cx)),

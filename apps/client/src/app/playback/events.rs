@@ -69,7 +69,8 @@ impl Playback {
                     != state.track.as_ref().and_then(|t| t.artwork_url.as_deref());
                 self.state = state;
             }
-            PlaybackEvent::User { name, avatar } => {
+            PlaybackEvent::User { id, name, avatar } => {
+                self.user_id = (!id.is_empty()).then_some(id);
                 self.user_name = Some(name);
                 self.user_avatar = avatar;
             }

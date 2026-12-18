@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use rust_i18n::t;
 
-use super::Library;
+use super::{Library, playlist::PlaylistDrag};
 use crate::{
     app::Client,
     integration::catalog::{Item, Location},
@@ -19,13 +19,20 @@ struct Columns {
     metadata: bool,
 }
 
-pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) -> Div {
+pub(super) fn render(
+    library: &Library,
+    user_id: Option<&str>,
+    width: f32,
+    cx: &mut Context<Client>,
+) -> Div {
     let columns = Columns {
         artist: width >= 400.,
         metadata: width >= 285.,
     };
     let tracks = library.navigation.location.is_tracks();
     let overview = library.navigation.location.is_overview();
+    let removable = library.can_remove_from_playlist(user_id).is_some();
+    let action_width = if removable { 156. } else { 124. };
     v_flex()
         .flex_1()
         .min_h_0()
@@ -102,7 +109,7 @@ pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) ->
                         ),
                 )
                 .when(tracks || overview, |header| {
-                    header.child(div().w(ui_size(92.)))
+                    header.child(div().w(ui_size(action_width)))
                 }),
         )
         .child(
@@ -129,6 +136,21 @@ pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) ->
                             })
                             .collect();
                         let owner = client.playback.user_name();
+                        let user_id = client.playback.user_id().map(str::to_owned);
+                        let removable_playlist = client
+                            .library
+                            .can_remove_from_playlist(user_id.as_deref())
+                            .map(|playlist| {
+                                (
+                                    playlist.id.clone(),
+                                    client.library.playlist_busy(&playlist.id),
+                                )
+                            });
+                        let reorderable_playlist = client
+                            .library
+                            .editable_playlist(user_id.as_deref())
+                            .is_some_and(|playlist| !client.library.playlist_busy(&playlist.id));
+                        let total_items = client.library.page.items.len();
                         rows.iter()
                             .map(|entry| match entry {
                                 None => liked_songs_row(&client.cursor, &owner, columns, cx)
@@ -138,7 +160,12 @@ pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) ->
                                     &client.cursor,
                                     item,
                                     *index,
+                                    total_items,
                                     client.playback.queue_available(),
+                                    removable_playlist
+                                        .as_ref()
+                                        .map(|(id, busy)| (id.as_str(), *busy)),
+                                    reorderable_playlist,
                                     columns,
                                     cx,
                                 )
@@ -244,15 +271,31 @@ fn liked_songs_row(
         .map(crate::app::motion::highlight)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn row(
     library: &Library,
     cursor: &crate::app::cursor::Cursor,
     item: &Item,
     index: usize,
+    total_items: usize,
     available: bool,
+    removable_playlist: Option<(&str, bool)>,
+    reorderable: bool,
     columns: Columns,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
+    let action_width = if removable_playlist.is_some() {
+        156.
+    } else {
+        124.
+    };
+    let owner = cx.entity().entity_id();
+    let drag_title = item.title().to_owned();
+    let move_indicator = library
+        .playlist_edit
+        .moving
+        .as_ref()
+        .and_then(|edit| edit.indicator(index, total_items));
     let target = match item {
         Item::Collection(c) if !c.id.is_empty() => Some(c.clone()),
         _ => None,
@@ -288,6 +331,10 @@ fn row(
     };
     h_flex()
         .id(SharedString::from(format!("library-row-{index}")))
+        .relative()
+        .border_t_2()
+        .border_b_2()
+        .border_color(gpui::transparent_black())
         .role(if target.is_some() {
             gpui::Role::Button
         } else {
@@ -354,8 +401,15 @@ fn row(
                 let play = song.clone();
                 let enabled = available && library.collection_action.is_none() && !song.unavailable;
                 row.child(
-                    super::actions::song_controls(library, song, index, enabled, cx)
-                        .w(ui_size(92.)),
+                    super::actions::song_controls(
+                        library,
+                        song,
+                        index,
+                        enabled,
+                        removable_playlist,
+                        cx,
+                    )
+                    .w(ui_size(action_width)),
                 )
                 .on_click(cx.listener(
                     move |client, event: &gpui::ClickEvent, _, cx| {
@@ -368,8 +422,51 @@ fn row(
         )
         .when(
             library.navigation.location.is_overview() && matches!(item, Item::Collection(_)),
-            |row| row.child(div().w(ui_size(92.))),
+            |row| row.child(div().w(ui_size(action_width))),
         )
+        .when_some(move_indicator, |row, bottom| {
+            row.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .h(ui_size(3.))
+                    .bg(cx.theme().ring)
+                    .when(bottom, |line| line.bottom_0())
+                    .when(!bottom, |line| line.top_0()),
+            )
+        })
+        .when(reorderable && matches!(item, Item::Song(_)), |row| {
+            let drag = PlaylistDrag {
+                index,
+                owner,
+                title: drag_title.into(),
+                position: Default::default(),
+            };
+            row.cursor_move()
+                .on_drag(drag, |drag, position, _, cx| {
+                    cx.new(|_| PlaylistDrag {
+                        position,
+                        ..drag.clone()
+                    })
+                })
+                .drag_over::<PlaylistDrag>(move |style, drag, _, cx| {
+                    if drag.owner == owner && drag.index != index {
+                        if drag.index > index {
+                            style.border_t_2().border_color(cx.theme().ring)
+                        } else {
+                            style.border_b_2().border_color(cx.theme().ring)
+                        }
+                    } else {
+                        style
+                    }
+                })
+                .on_drop(cx.listener(move |client, drag: &PlaylistDrag, _, cx| {
+                    if drag.owner == owner && drag.index != index {
+                        client.reorder_playlist_track(drag.index, index, cx);
+                    }
+                }))
+        })
         .when_some(target, |row, target| {
             row.cursor_pointer()
                 .on_click(cx.listener(move |client, _, window, cx| {

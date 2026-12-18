@@ -11,6 +11,10 @@ use std::time::Duration;
 const MAX_EXTERNAL_URIS: usize = 100;
 
 impl Playback {
+    pub(crate) fn user_id(&self) -> Option<&str> {
+        self.user_id.as_deref()
+    }
+
     pub(crate) fn user_name(&self) -> String {
         self.user_name
             .clone()
@@ -120,6 +124,7 @@ impl Playback {
             status: t!("playback.status.connecting_spotify").into_owned(),
             busy: false,
             queue_visible: 0..24,
+            user_id: None,
             user_name: None,
             user_avatar: None,
             gam: None,

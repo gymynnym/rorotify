@@ -310,6 +310,7 @@ pub(super) mod tests {
                 api_errors: Default::default(),
                 busy: false,
                 queue_visible: 0..24,
+                user_id: Some("user-1".into()),
                 user_name: Some("User".into()),
                 user_avatar: None,
                 gam: None,
