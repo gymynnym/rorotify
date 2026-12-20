@@ -3,9 +3,13 @@ use crate::appearance::ui_size;
 use gpui::{ElementId, SharedString, Styled};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    Sizable,
+    Icon, Sizable,
     button::{Button, ButtonVariants},
 };
+
+pub(in crate::app) fn leading_icon(icon: impl Into<Icon>) -> Icon {
+    Icon::new(icon).mr_0p5()
+}
 
 pub(crate) fn icon_button(
     id: impl Into<ElementId>,

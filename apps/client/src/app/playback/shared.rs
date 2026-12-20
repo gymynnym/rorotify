@@ -360,6 +360,8 @@ pub(super) mod tests {
             true,
             true,
         );
+        assert!(playback.queue_available());
+        assert!(!playback.play_now_available());
         playback.enqueue_tracks(vec![track()]).unwrap();
         assert!(matches!(
             commands.try_recv().unwrap(),
@@ -370,6 +372,7 @@ pub(super) mod tests {
         let mut shared = SharedState::default();
         shared.queue.append(vec![track(), track()]).unwrap();
         playback.gam_snapshot(&shared, Permissions::default(), false, true, true);
+        assert!(playback.play_now_available());
         playback.leave_gam();
         assert!(playback.queue_store.writer.is_some());
         assert_eq!(playback.queue.upcoming().count(), 1);

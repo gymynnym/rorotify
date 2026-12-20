@@ -161,6 +161,7 @@ impl Library {
             album_lookup: None,
             saved: Default::default(),
             playlist_edit: Default::default(),
+            song_menu: Default::default(),
             mutation_worker,
             _mutation_events: mutation_task,
         };
@@ -257,6 +258,7 @@ impl Library {
         self.shelves = Default::default();
         self.saved.clear();
         self.playlist_edit.clear();
+        self.song_menu = Default::default();
         self.mutation_worker.invalidate();
         self.connection.invalidate_cache();
         self.shelf_connection.invalidate_cache();

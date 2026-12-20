@@ -9,7 +9,7 @@ use gpui_kit::{
     component::{ActiveTheme, Icon, Sizable, h_flex, label::Label, v_flex},
 };
 
-use super::Library;
+use super::{Library, song};
 use crate::{
     app::Client,
     integration::catalog::{Item, Location},
@@ -160,14 +160,12 @@ pub(super) fn render(
                                     )
                                     .into_any_element(),
                                     Some((index, item)) => card(
-                                        &client.library,
-                                        &client.cursor,
+                                        client,
                                         item,
                                         *index,
                                         edge,
                                         artwork_edge,
                                         card_height,
-                                        client.playback.queue_available(),
                                         cx,
                                     )
                                     .into_any_element(),
@@ -242,16 +240,13 @@ fn liked_songs_card(
         .map(crate::app::motion::highlight)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn card(
-    library: &Library,
-    cursor: &crate::app::cursor::Cursor,
+    client: &Client,
     item: &Item,
     index: usize,
     edge: f32,
     artwork_edge: f32,
     height: f32,
-    available: bool,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
     let target = match item {
@@ -281,7 +276,7 @@ fn card(
         .child(media_label(item.title().to_owned(), cx).truncate())
         .child(
             media_label(
-                if library.navigation.location.is_overview() {
+                if client.library.navigation.location.is_overview() {
                     format!("{} / {}", item.kind_label(), item.subtitle())
                 } else {
                     item.subtitle().to_owned()
@@ -292,43 +287,36 @@ fn card(
             .text_color(cx.theme().muted_foreground)
             .truncate(),
         )
-        .when(
-            matches!(item, Item::Song(song) if song.unavailable),
-            |card| {
-                card.child(
-                    Label::new(rust_i18n::t!("common.unavailable").into_owned())
+        .map(|card| match item {
+            Item::Song(track) => song::interactive(card, index, cx).child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .child(
+                        Label::new(if track.unavailable {
+                            rust_i18n::t!("common.unavailable").into_owned()
+                        } else {
+                            song::duration(track)
+                        })
                         .text_xs()
-                        .text_color(cx.theme().muted_foreground),
-                )
-            },
-        )
-        .when_some(
-            match item {
-                Item::Song(song) => Some(song),
-                _ => None,
-            },
-            |card, song| {
-                let play = song.clone();
-                let enabled = available && library.collection_action.is_none() && !song.unavailable;
-                card.child(super::actions::song_controls(
-                    library, song, index, enabled, None, cx,
-                ))
-                .on_click(cx.listener(
-                    move |client, event: &gpui::ClickEvent, _, cx| {
-                        if enabled && event.click_count() == 2 {
-                            client.library_song(&play, super::actions::QueueAction::Play, cx);
-                        }
-                    },
-                ))
-            },
-        )
+                        .text_color(cx.theme().muted_foreground)
+                        .truncate(),
+                    )
+                    .child(song::controls(client, track, index, cx)),
+            ),
+            Item::Collection(_) => card,
+        })
         .when_some(target, |card, target| {
             card.cursor_pointer()
                 .on_click(cx.listener(move |client, _, window, cx| {
                     client.navigate_library(Location::Detail(target.clone()), window, cx)
                 }))
         })
-        .map(|row| cursor.mark(crate::app::cursor::Target::Item(index), row, cx))
+        .map(|row| {
+            client
+                .cursor
+                .mark(crate::app::cursor::Target::Item(index), row, cx)
+        })
         .capture_any_mouse_down(cx.listener(
             move |client, event: &gpui::MouseDownEvent, window, cx| {
                 if event.button == gpui::MouseButton::Left {

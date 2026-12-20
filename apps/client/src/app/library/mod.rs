@@ -12,6 +12,7 @@ mod saved;
 mod scrolling;
 mod search;
 mod sidebar;
+mod song;
 mod table;
 
 use gpui::{Entity, Subscription, Task, UniformListScrollHandle};
@@ -83,6 +84,7 @@ pub(super) struct Library {
     album_lookup: Option<Task<()>>,
     saved: saved::SavedState,
     playlist_edit: playlist::PlaylistEditState,
+    song_menu: song::SongMenuState,
     mutation_worker: LibraryWorker,
     _mutation_events: Task<()>,
 }

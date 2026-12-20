@@ -1,6 +1,7 @@
 use super::Playback;
 use crate::app::{
     Client,
+    components::leading_icon,
     cursor::{Cursor, Target},
     motion::present_popover,
 };
@@ -68,7 +69,7 @@ impl RenderOnce for DevicePopover {
         let point_client = self.client.clone();
         let trigger_button = Button::new("playback-devices")
             .label(self.label)
-            .icon(IconName::Speaker)
+            .icon(leading_icon(IconName::Speaker))
             .ghost()
             .xsmall()
             .dropdown_caret(true)

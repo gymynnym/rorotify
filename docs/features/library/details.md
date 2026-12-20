@@ -10,9 +10,15 @@ The table displays each track's album artwork, title, artist, and duration, with
 
 As you approach the end of the track list, the next page is fetched automatically and appended to the current list.
 
+## Track Controls
+
+Track rows and search cards show **More track actions** and a filled heart for liked tracks. Hover over an unliked track or select it with the keyboard to reveal an outline heart. The artwork stays unobstructed and the title and other columns stay in place.
+
+Click **More track actions** or right-click the track to add it to the queue, play it now, add it to a playlist, or like or unlike it. Only editable playlists show a separate removal option at the bottom of the menu. Both the menu and the playlist picker support [keyboard navigation](../settings/keybindings.md#queue-and-playback).
+
 ## Playback and Queue Actions
 
-Play a track using its **Play now** / **Add to queue** buttons or by double-clicking it. All playback actions operate exclusively through the [Rorotify local queue](../playback/queue.md) and never read or modify Spotify's queue.
+Double-click the track or select **Play now** from its menu to start playback. All playback actions operate through the [Rorotify local queue](../playback/queue.md) and never read or modify Spotify's queue. In Gam, [participant permissions](../gam/queue-permissions.md) determine whether **Play now** and **Add to queue** are available independently.
 
 - **Play now**: Plays the selected track first while keeping existing upcoming tracks in the queue.
 - **Add to queue**: Appends the selected track to the end of the local queue without starting playback.
@@ -23,6 +29,6 @@ Loading the full track list for **Play all** or **Add all to queue** runs on a w
 
 ## Library Actions
 
-- **Like / unlike track**: Track rows, track search cards, and the bottom playback bar include a ghost heart toggle button. Unliked tracks display an outline heart that switches to a filled heart on hover; liked tracks display a filled heart that switches to heart-off on hover. Toggles apply optimistically on a dedicated library worker, remove unliked tracks immediately from the Liked Songs view, and roll back with an error notice on failure.
+- **Like / unlike track** is available on track rows, search cards, and the bottom playback bar. Hovering over the heart changes an outline to a filled heart or a filled heart to the unlike icon. The heart updates immediately while a dedicated library worker processes the request. A successful unlike removes the track from Liked Songs. A failed request restores the previous heart state.
 - **Save / remove album**: Album detail headers and the bottom playback bar (beside the heart toggle) include a ghost bookmark toggle button with matching hover transitions (outline bookmark to filled bookmark when unsaved; filled bookmark to bookmark-off when saved). Saving or removing updates the Albums shelf and list cache immediately and rolls back on error.
-- **Edit playlists**: Track rows, track search cards, and the bottom playback bar include an **Add to playlist** button that opens a picker listing editable (user-owned or collaborative) playlists. Inside an editable playlist detail view, remove tracks with the **Remove from playlist** button and reorder tracks by dragging rows (disabled while filtering) or with [keyboard shortcuts](../settings/keybindings.md#queue-and-playback). Mutations track Spotify `snapshot_id`, apply optimistically, and roll back on failure.
+- **Edit playlists** by choosing **Add to playlist** from the track menu or bottom playback bar, then selecting a playlist you own or collaborate on. To remove a track from the current playlist, choose **Remove from playlist** in its menu. Drag rows or use [keyboard shortcuts](../settings/keybindings.md#queue-and-playback) to reorder tracks while no filter is active. Edits track Spotify `snapshot_id`. Removals and reorders appear immediately and roll back on failure.

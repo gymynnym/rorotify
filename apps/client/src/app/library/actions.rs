@@ -6,13 +6,8 @@ use rust_i18n::t;
 use std::time::Duration;
 
 use crate::{
-    app::{
-        Client,
-        components::{icon_button, toggle_icon_button},
-    },
-    integration::catalog::{
-        Collection, CollectionKind, CollectionTracks, Location, Song, is_valid_library_uri,
-    },
+    app::{Client, components::toggle_icon_button},
+    integration::catalog::{Collection, CollectionKind, CollectionTracks, Location, Song},
 };
 
 const NOTICE_AUTO_DISMISS: Duration = Duration::from_secs(4);
@@ -79,7 +74,11 @@ impl Client {
         action: QueueAction,
         cx: &mut Context<Self>,
     ) {
-        if song.unavailable || self.library.collection_action.is_some() {
+        let permitted = match action {
+            QueueAction::Play => self.playback.play_now_available(),
+            QueueAction::Enqueue => self.playback.queue_available(),
+        };
+        if !permitted || song.unavailable || self.library.collection_action.is_some() {
             return;
         }
         self.library.action_notice = None;
@@ -203,99 +202,6 @@ impl Client {
     }
 }
 
-pub(super) fn song_controls(
-    library: &super::Library,
-    song: &Song,
-    index: usize,
-    enabled: bool,
-    removable_playlist: Option<(&str, bool)>,
-    cx: &mut Context<Client>,
-) -> Div {
-    let play = song.clone();
-    let enqueue = song.clone();
-    let uri = song.track.uri.clone();
-    let playlist_uri = song.track.uri.clone();
-    let remove_uri = song.track.uri.clone();
-    let likeable = !song.unavailable && is_valid_library_uri(&uri);
-    let liked = likeable && library.is_track_liked(&uri);
-    let like_busy = likeable && library.is_saved_busy(&uri);
-    let like_label = if liked {
-        t!("library.unlike_track")
-    } else {
-        t!("library.like_track")
-    }
-    .into_owned();
-    let removable = removable_playlist.map(|(id, busy)| (id.to_owned(), busy));
-    h_flex()
-        .flex_shrink_0()
-        .gap_1()
-        .child(
-            toggle_icon_button(
-                ("library-like-song", index),
-                liked,
-                IconName::Heart,
-                crate::assets::HEART_FILLED_PATH,
-                IconName::HeartOff,
-                like_label,
-            )
-            .disabled(!likeable || like_busy)
-            .on_click(cx.listener(move |client, _, _, cx| {
-                cx.stop_propagation();
-                client.toggle_track_liked(uri.clone(), cx);
-            })),
-        )
-        .child(
-            icon_button(
-                ("library-add-to-playlist", index),
-                IconName::ListPlus,
-                t!("library.add_to_playlist").into_owned(),
-            )
-            .disabled(!likeable)
-            .on_click(cx.listener(move |client, event: &gpui::ClickEvent, _, cx| {
-                cx.stop_propagation();
-                client.open_playlist_picker(playlist_uri.clone(), event.position(), false, cx);
-            })),
-        )
-        .child(
-            icon_button(
-                ("library-play-song", index),
-                IconName::Play,
-                t!("library.play_now").into_owned(),
-            )
-            .disabled(!enabled || song.unavailable)
-            .on_click(cx.listener(move |client, _, _, cx| {
-                cx.stop_propagation();
-                client.library_song(&play, QueueAction::Play, cx);
-            })),
-        )
-        .child(
-            icon_button(
-                ("library-enqueue-song", index),
-                IconName::Plus,
-                t!("library.enqueue").into_owned(),
-            )
-            .disabled(!enabled || song.unavailable)
-            .on_click(cx.listener(move |client, _, _, cx| {
-                cx.stop_propagation();
-                client.library_song(&enqueue, QueueAction::Enqueue, cx);
-            })),
-        )
-        .when_some(removable, |row, (playlist_id, busy)| {
-            row.child(
-                icon_button(
-                    ("library-remove-from-playlist", index),
-                    IconName::ListMinus,
-                    t!("library.remove_from_playlist").into_owned(),
-                )
-                .disabled(!likeable || busy)
-                .on_click(cx.listener(move |client, _, _, cx| {
-                    cx.stop_propagation();
-                    client.remove_track_from_playlist(playlist_id.clone(), remove_uri.clone(), cx);
-                })),
-            )
-        })
-}
-
 pub(super) fn collection_controls(
     library: &super::Library,
     collection: &Collection,
@@ -313,14 +219,10 @@ pub(super) fn collection_controls(
         .items_center()
         .child(
             Button::new("library-play-collection")
-                .accessibility_label(t!("library.play_all").into_owned())
-                .when(!compact, |button| {
-                    button.label(t!("library.play_all").into_owned())
-                })
                 .small()
                 .text_sm()
                 .map(crate::app::motion::feedback)
-                .icon(IconName::Play)
+                .icon_with_label(IconName::Play, t!("library.play_all").into_owned(), compact)
                 .disabled(!enabled || collection.id.is_empty())
                 .target(Target::PlayAll, cx)
                 .on_click(cx.listener(move |client, _, _, cx| {
@@ -329,14 +231,14 @@ pub(super) fn collection_controls(
         )
         .child(
             Button::new("library-enqueue-collection")
-                .accessibility_label(t!("library.enqueue_all").into_owned())
-                .when(!compact, |button| {
-                    button.label(t!("library.enqueue_all").into_owned())
-                })
                 .small()
                 .text_sm()
                 .map(crate::app::motion::feedback)
-                .icon(IconName::Plus)
+                .icon_with_label(
+                    IconName::Plus,
+                    t!("library.enqueue_all").into_owned(),
+                    compact,
+                )
                 .disabled(!enabled || collection.id.is_empty())
                 .target(Target::AppendAll, cx)
                 .on_click(cx.listener(move |client, _, _, cx| {
@@ -375,14 +277,10 @@ pub(super) fn liked_songs_controls(enabled: bool, compact: bool, cx: &mut Contex
         .gap_2()
         .child(
             Button::new("library-play-liked-songs")
-                .accessibility_label(t!("library.play_all").into_owned())
-                .when(!compact, |button| {
-                    button.label(t!("library.play_all").into_owned())
-                })
                 .small()
                 .text_sm()
                 .map(crate::app::motion::feedback)
-                .icon(IconName::Play)
+                .icon_with_label(IconName::Play, t!("library.play_all").into_owned(), compact)
                 .disabled(!enabled)
                 .target(Target::PlayAll, cx)
                 .on_click(cx.listener(|client, _, _, cx| {
@@ -391,14 +289,14 @@ pub(super) fn liked_songs_controls(enabled: bool, compact: bool, cx: &mut Contex
         )
         .child(
             Button::new("library-enqueue-liked-songs")
-                .accessibility_label(t!("library.enqueue_all").into_owned())
-                .when(!compact, |button| {
-                    button.label(t!("library.enqueue_all").into_owned())
-                })
                 .small()
                 .text_sm()
                 .map(crate::app::motion::feedback)
-                .icon(IconName::Plus)
+                .icon_with_label(
+                    IconName::Plus,
+                    t!("library.enqueue_all").into_owned(),
+                    compact,
+                )
                 .disabled(!enabled)
                 .target(Target::AppendAll, cx)
                 .on_click(cx.listener(|client, _, _, cx| {

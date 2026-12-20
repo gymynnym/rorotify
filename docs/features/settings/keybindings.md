@@ -30,6 +30,8 @@ Each region remembers its last cursor position during the session. When the curs
 
 ## Queue and Playback
 
+Press `Shift+F10` on a selected track in the center list or search grid to open the [track menu](../library/details.md#track-controls). In the menu and playlist picker, use `↑` / `↓` to select an item, `Enter` to activate it, or `Esc` to close.
+
 Press `a` in the saved library list or center view to append a track to the end of the queue. Selecting an album or playlist appends all of its tracks. Inside an editable playlist detail view (see [Track List Details](../library/details.md#library-actions)), `x` removes the focused track and `m` enters the same keyboard reorder mode as the queue (`Enter` confirms, `Esc` cancels; disabled while filtering).
 
 In the right queue, `x` removes an upcoming track. Pressing `m` outlines the item to move and shows an insertion line for the target position. Choose the destination with arrow or page keys, then press `Enter` to confirm or `Esc` to cancel. Before confirmation, the queue order and shuffle state remain unchanged. Confirming a reorder turns off shuffle.

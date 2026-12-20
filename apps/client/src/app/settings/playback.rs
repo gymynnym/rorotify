@@ -2,7 +2,7 @@ use super::{
     controller::Settings,
     controls::{row, section, slider_row},
 };
-use crate::app::{Client, motion::feedback};
+use crate::app::{Client, components::leading_icon, motion::feedback};
 use crate::config::AudioQuality;
 use crate::integration::playback::PlaybackCommand;
 use gpui::{Anchor, Context, Div, div, prelude::*};
@@ -137,7 +137,7 @@ fn device_selector(client: &Client, cx: &mut Context<Client>) -> Div {
 
     let refresh_button = Button::new("settings-playback-devices-refresh")
         .small()
-        .icon(IconName::RefreshCw)
+        .icon(leading_icon(IconName::RefreshCw))
         .label(t!("common.refresh").into_owned())
         .disabled(gam_active)
         .map(feedback)
@@ -205,7 +205,7 @@ fn device_selector(client: &Client, cx: &mut Context<Client>) -> Div {
         list = list.child(
             Button::new(("settings-playback-device", index))
                 .small()
-                .icon(IconName::Speaker)
+                .icon(leading_icon(IconName::Speaker))
                 .label(device.name)
                 .when(selected, |button| button.primary())
                 .selected(selected)

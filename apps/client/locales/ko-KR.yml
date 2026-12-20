@@ -122,6 +122,7 @@ library:
   scanning_progress: "%{scanned} / %{total} 검색 중"
   search_query_aria: "검색어"
   close_search: "목록 검색 닫기"
+  track_actions: "곡 더보기"
   play_now: "지금 재생"
   enqueue: "대기열에 추가"
   like_track: "좋아요 표시"

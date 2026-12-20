@@ -47,8 +47,7 @@ impl Client {
         let mut targets = self.cursor.controls(section);
         match section {
             Section::Library | Section::Main => {
-                self.library
-                    .append_targets(section, self.playback.queue_available(), &mut targets);
+                self.library.append_targets(section, &mut targets);
                 targets.sort_unstable();
                 targets.dedup();
             }

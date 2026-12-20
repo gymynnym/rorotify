@@ -23,6 +23,9 @@ fn scopes(section: Section, current: Option<Target>, moving: bool) -> &'static [
 
 impl Client {
     pub(super) fn tab_key(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.library.playlist_picker_open() {
+            return;
+        }
         if self.overlay != Overlay::None || !self.focus.is_focused(window) {
             if self.overlay == Overlay::None && self.library.search_focused(window, cx) {
                 self.focus.focus(window, cx);
@@ -75,11 +78,7 @@ impl Client {
             return;
         }
         if self.library.playlist_picker_open() {
-            if key.key == "escape" && key.modifiers == Default::default() && !event.is_held {
-                self.close_playlist_picker(cx);
-                self.focus.focus(window, cx);
-                cx.stop_propagation();
-            }
+            self.playlist_picker_key(event, window, cx);
             return;
         }
         if !self.focus.is_focused(window) {

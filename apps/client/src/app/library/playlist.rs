@@ -109,6 +109,30 @@ pub(super) struct PlaylistPicker {
     pub track_uri: String,
     pub position: Point<Pixels>,
     pub above: bool,
+    selected_id: Option<String>,
+    scroll: gpui::ScrollHandle,
+}
+
+impl PlaylistPicker {
+    fn selected(&self, playlists: &[Collection]) -> Option<usize> {
+        let id = self.selected_id.as_ref()?;
+        playlists.iter().position(|playlist| &playlist.id == id)
+    }
+
+    fn step(&mut self, playlists: &[Collection], up: bool) {
+        let Some(last) = playlists.len().checked_sub(1) else {
+            self.selected_id = None;
+            return;
+        };
+        let index = match (self.selected(playlists), up) {
+            (Some(index), true) => index.checked_sub(1).unwrap_or(last),
+            (Some(index), false) => (index + 1) % playlists.len(),
+            (None, true) => last,
+            (None, false) => 0,
+        };
+        self.selected_id = Some(playlists[index].id.clone());
+        self.scroll.scroll_to_item(index);
+    }
 }
 
 struct PendingPlaylistBackup {
@@ -281,6 +305,8 @@ impl Client {
             track_uri,
             position,
             above,
+            selected_id: None,
+            scroll: Default::default(),
         });
         if self.library.playlist_edit.playlists_cache.is_none()
             && !self.library.playlist_edit.playlists_loading
@@ -292,6 +318,49 @@ impl Client {
 
     pub(in crate::app) fn close_playlist_picker(&mut self, cx: &mut Context<Self>) {
         if self.library.playlist_edit.picker.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    pub(in crate::app) fn playlist_picker_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = &event.keystroke;
+        if key.modifiers != Default::default()
+            || !matches!(key.key.as_str(), "escape" | "up" | "down" | "enter")
+        {
+            return;
+        }
+        cx.stop_propagation();
+        window.prevent_default();
+        if key.key == "escape" {
+            if !event.is_held {
+                self.close_playlist_picker(cx);
+                self.focus.focus(window, cx);
+            }
+            return;
+        }
+        if self.library.playlist_edit.busy_playlist.is_some() {
+            return;
+        }
+        let playlists = self.library.editable_playlists(self.playback.user_id());
+        let Some(picker) = self.library.playlist_edit.picker.as_mut() else {
+            return;
+        };
+        if key.key == "enter" {
+            if !event.is_held
+                && let Some(index) = picker.selected(&playlists)
+            {
+                let playlist = &playlists[index];
+                let uri = picker.track_uri.clone();
+                self.add_track_to_playlist(playlist.id.clone(), playlist.title.clone(), uri, cx);
+                self.focus.focus(window, cx);
+            }
+        } else {
+            picker.step(&playlists, key.key == "up");
             cx.notify();
         }
     }
@@ -627,7 +696,8 @@ impl Client {
         let busy = self.library.playlist_edit.busy_playlist.is_some();
         let client = cx.entity().downgrade();
         let dismiss_client = client.clone();
-        let track_uri = picker.track_uri.clone();
+        let selected = picker.selected(&playlists);
+        let track_uri = picker.track_uri;
         let anchor = if picker.above {
             Anchor::BottomLeft
         } else {
@@ -684,6 +754,7 @@ impl Client {
 
                     let mut list = v_flex()
                         .id("playlist-picker-list")
+                        .track_scroll(&picker.scroll)
                         .w_full()
                         .max_h(ui_size(240.))
                         .overflow_y_scroll()
@@ -729,13 +800,16 @@ impl Client {
                                         .px_2()
                                         .justify_start()
                                         .disabled(busy)
+                                        .when(selected == Some(index), |button| {
+                                            button.bg(colors.list_hover)
+                                        })
                                         .when(!busy, |button| button.cursor_pointer())
                                         .child(
                                             h_flex()
                                                 .w_full()
                                                 .min_w_0()
                                                 .items_center()
-                                                .gap_2()
+                                                .gap_2p5()
                                                 .child(
                                                     Icon::new(IconName::ListMusic)
                                                         .xsmall()
@@ -792,6 +866,7 @@ impl Client {
                     .id("playlist-picker-layer")
                     .absolute()
                     .inset_0()
+                    .occlude()
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         let _ = dismiss_client.update(cx, |client, cx| {
                             client.close_playlist_picker(cx);
@@ -876,6 +951,41 @@ mod tests {
         assert_eq!(edit.indicator(3, 4), Some(true));
 
         assert!(PlaylistReorder::start("pl-1".into(), 0, 1).is_none());
+    }
+
+    #[test]
+    fn picker_navigation_wraps_and_tracks_the_playlist_across_refreshes() {
+        let mut picker = PlaylistPicker {
+            track_uri: String::new(),
+            position: Default::default(),
+            above: false,
+            selected_id: None,
+            scroll: Default::default(),
+        };
+        let mut playlists = ["one", "two"].map(|id| Collection {
+            id: id.into(),
+            kind: CollectionKind::Playlist,
+            title: "Mix".into(),
+            subtitle: String::new(),
+            artwork_url: None,
+            total: None,
+            owner_id: None,
+            collaborative: true,
+            snapshot_id: None,
+        });
+        picker.step(&[], false);
+        assert_eq!(picker.selected(&playlists), None);
+        picker.step(&playlists, false);
+        assert_eq!(picker.selected(&playlists), Some(0));
+        picker.step(&playlists, true);
+        assert_eq!(picker.selected(&playlists), Some(1));
+        playlists.reverse();
+        assert_eq!(picker.selected(&playlists), Some(0));
+        assert_eq!(picker.selected(&playlists[1..]), None);
+        picker.step(&playlists[1..], true);
+        assert_eq!(picker.selected(&playlists[1..]), Some(0));
+        picker.step(&playlists, false);
+        assert_eq!(picker.selected(&playlists), Some(0));
     }
 
     #[test]

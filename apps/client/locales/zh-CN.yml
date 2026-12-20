@@ -122,6 +122,7 @@ library:
   scanning_progress: "正在搜索 %{scanned} / %{total}"
   search_query_aria: "搜索关键词"
   close_search: "关闭搜索"
+  track_actions: "更多歌曲操作"
   play_now: "立即播放"
   enqueue: "添加到队列"
   like_track: "点赞曲目"

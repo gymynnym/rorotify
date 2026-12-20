@@ -28,10 +28,8 @@ pub(super) fn grid_dimensions(window: &Window, sidebar_width: f32) -> (f32, usiz
     (width, (width / 164.).floor().max(1.) as usize)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn render(
     library: &Library,
-    user_id: Option<&str>,
     available: bool,
     library_collapsed: bool,
     queue_collapsed: bool,
@@ -39,6 +37,7 @@ pub(crate) fn render(
     sidebar_width: f32,
     cx: &mut Context<Client>,
 ) -> Div {
+    library.song_menu.clear_anchor();
     let colors = cx.theme().clone();
     let (width, columns) = grid_dimensions(window, sidebar_width);
     let edge = ((width - (columns - 1) as f32 * 16.) / columns as f32).floor();
@@ -186,12 +185,10 @@ pub(crate) fn render(
                     let search_label = t!("common.search").into_owned();
                     row.child(
                         Button::new("open-library-search")
-                            .accessibility_label(search_label.clone())
-                            .when(width >= 420., |button| button.label(search_label))
                             .small()
                             .text_sm()
                             .map(crate::app::motion::feedback)
-                            .icon(IconName::Search)
+                            .icon_with_label(IconName::Search, search_label, width < 420.)
                             .target(Target::Search, cx)
                             .on_click(cx.listener(|client, _, window, cx| {
                                 client.open_library_search(window, cx)
@@ -432,7 +429,7 @@ pub(crate) fn render(
                 view.child(enter(
                     "table-entry",
                     Surface::Page,
-                    super::table::render(library, user_id, width, cx),
+                    super::table::render(library, width, cx),
                 ))
             } else {
                 view.child(enter(

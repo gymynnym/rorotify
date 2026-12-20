@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use rust_i18n::t;
 
-use super::{Library, playlist::PlaylistDrag};
+use super::{Library, playlist::PlaylistDrag, song};
 use crate::{
     app::Client,
     integration::catalog::{Item, Location},
@@ -19,20 +19,13 @@ struct Columns {
     metadata: bool,
 }
 
-pub(super) fn render(
-    library: &Library,
-    user_id: Option<&str>,
-    width: f32,
-    cx: &mut Context<Client>,
-) -> Div {
+pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) -> Div {
     let columns = Columns {
         artist: width >= 400.,
         metadata: width >= 285.,
     };
     let tracks = library.navigation.location.is_tracks();
     let overview = library.navigation.location.is_overview();
-    let removable = library.can_remove_from_playlist(user_id).is_some();
-    let action_width = if removable { 156. } else { 124. };
     v_flex()
         .flex_1()
         .min_h_0()
@@ -109,7 +102,7 @@ pub(super) fn render(
                         ),
                 )
                 .when(tracks || overview, |header| {
-                    header.child(div().w(ui_size(action_width)))
+                    header.child(div().w(ui_size(song::ACTION_WIDTH)).flex_shrink_0())
                 }),
         )
         .child(
@@ -136,40 +129,18 @@ pub(super) fn render(
                             })
                             .collect();
                         let owner = client.playback.user_name();
-                        let user_id = client.playback.user_id().map(str::to_owned);
-                        let removable_playlist = client
-                            .library
-                            .can_remove_from_playlist(user_id.as_deref())
-                            .map(|playlist| {
-                                (
-                                    playlist.id.clone(),
-                                    client.library.playlist_busy(&playlist.id),
-                                )
-                            });
                         let reorderable_playlist = client
                             .library
-                            .editable_playlist(user_id.as_deref())
+                            .editable_playlist(client.playback.user_id())
                             .is_some_and(|playlist| !client.library.playlist_busy(&playlist.id));
-                        let total_items = client.library.page.items.len();
                         rows.iter()
                             .map(|entry| match entry {
                                 None => liked_songs_row(&client.cursor, &owner, columns, cx)
                                     .into_any_element(),
-                                Some((index, item)) => row(
-                                    &client.library,
-                                    &client.cursor,
-                                    item,
-                                    *index,
-                                    total_items,
-                                    client.playback.queue_available(),
-                                    removable_playlist
-                                        .as_ref()
-                                        .map(|(id, busy)| (id.as_str(), *busy)),
-                                    reorderable_playlist,
-                                    columns,
-                                    cx,
-                                )
-                                .into_any_element(),
+                                Some((index, item)) => {
+                                    row(client, item, *index, reorderable_playlist, columns, cx)
+                                        .into_any_element()
+                                }
                             })
                             .collect::<Vec<_>>()
                     }),
@@ -271,31 +242,22 @@ fn liked_songs_row(
         .map(crate::app::motion::highlight)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn row(
-    library: &Library,
-    cursor: &crate::app::cursor::Cursor,
+    client: &Client,
     item: &Item,
     index: usize,
-    total_items: usize,
-    available: bool,
-    removable_playlist: Option<(&str, bool)>,
     reorderable: bool,
     columns: Columns,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
-    let action_width = if removable_playlist.is_some() {
-        156.
-    } else {
-        124.
-    };
+    let library = &client.library;
     let owner = cx.entity().entity_id();
     let drag_title = item.title().to_owned();
     let move_indicator = library
         .playlist_edit
         .moving
         .as_ref()
-        .and_then(|edit| edit.indicator(index, total_items));
+        .and_then(|edit| edit.indicator(index, library.page.items.len()));
     let target = match item {
         Item::Collection(c) if !c.id.is_empty() => Some(c.clone()),
         _ => None,
@@ -307,7 +269,6 @@ fn row(
             cx.theme().foreground,
         ),
         Item::Song(s) => {
-            let duration = s.track.duration_ms / 1000;
             let detail = if s.unavailable {
                 t!("common.unavailable").into_owned()
             } else {
@@ -315,7 +276,7 @@ fn row(
             };
             (
                 detail,
-                format!("{}:{:02}", duration / 60, duration % 60),
+                song::duration(s),
                 if s.unavailable {
                     cx.theme().muted_foreground
                 } else {
@@ -324,7 +285,10 @@ fn row(
             )
         }
     };
-    let detail = if !columns.artist && !item.subtitle().is_empty() {
+    let detail = if !columns.artist
+        && !item.subtitle().is_empty()
+        && !matches!(item, Item::Song(song) if song.unavailable)
+    {
         item.subtitle().to_owned()
     } else {
         detail
@@ -392,38 +356,15 @@ fn row(
                     .text_color(cx.theme().muted_foreground),
                 ),
         )
-        .when_some(
-            match item {
-                Item::Song(song) => Some(song),
-                _ => None,
-            },
-            |row, song| {
-                let play = song.clone();
-                let enabled = available && library.collection_action.is_none() && !song.unavailable;
-                row.child(
-                    super::actions::song_controls(
-                        library,
-                        song,
-                        index,
-                        enabled,
-                        removable_playlist,
-                        cx,
-                    )
-                    .w(ui_size(action_width)),
-                )
-                .on_click(cx.listener(
-                    move |client, event: &gpui::ClickEvent, _, cx| {
-                        if enabled && event.click_count() == 2 {
-                            client.library_song(&play, super::actions::QueueAction::Play, cx);
-                        }
-                    },
-                ))
-            },
-        )
-        .when(
-            library.navigation.location.is_overview() && matches!(item, Item::Collection(_)),
-            |row| row.child(div().w(ui_size(action_width))),
-        )
+        .map(|row| match item {
+            Item::Song(track) => {
+                song::interactive(row, index, cx).child(song::controls(client, track, index, cx))
+            }
+            Item::Collection(_) if library.navigation.location.is_overview() => {
+                row.child(div().w(ui_size(song::ACTION_WIDTH)).flex_shrink_0())
+            }
+            _ => row,
+        })
         .when_some(move_indicator, |row, bottom| {
             row.child(
                 div()
@@ -473,7 +414,11 @@ fn row(
                     client.navigate_library(Location::Detail(target.clone()), window, cx)
                 }))
         })
-        .map(|row| cursor.mark(crate::app::cursor::Target::Item(index), row, cx))
+        .map(|row| {
+            client
+                .cursor
+                .mark(crate::app::cursor::Target::Item(index), row, cx)
+        })
         .capture_any_mouse_down(cx.listener(
             move |client, event: &gpui::MouseDownEvent, window, cx| {
                 if event.button == gpui::MouseButton::Left {

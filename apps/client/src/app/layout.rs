@@ -64,6 +64,7 @@ impl Render for Client {
         self.validate_playlist_move();
         self.reconcile_cursor(window);
         self.notify_queue_cursor(cx);
+        let song_menu = self.render_song_menu(window, cx);
         let playlist_picker = (self.overlay == Overlay::None)
             .then(|| self.render_playlist_picker(window, cx))
             .flatten();
@@ -104,6 +105,13 @@ impl Render for Client {
             .track_focus(&self.focus)
             .key_context("Rorotify")
             .on_action(|_: &Quit, _, cx| cx.quit())
+            .on_action(cx.listener(
+                |client, _: &gpui_kit::component::menu::ShowContextMenu, window, cx| {
+                    if !client.open_selected_song_menu(window, cx) {
+                        cx.propagate();
+                    }
+                },
+            ))
             .on_action(cx.listener(|client, _: &super::NextControl, window, cx| {
                 client.tab_key(false, window, cx)
             }))
@@ -134,6 +142,7 @@ impl Render for Client {
                 },
             ))
             .child(content)
+            .children(song_menu)
             .when_some(playlist_picker, |element, picker| element.child(picker))
             .when(self.overlay != Overlay::None, |element| {
                 element.child(self.overlay(window, cx))
@@ -254,7 +263,6 @@ impl Render for LibraryPanel {
                     ))
                     .child(library::render(
                         &client.library,
-                        client.playback.user_id(),
                         client.playback.queue_available(),
                         client.library_collapsed,
                         client.queue_collapsed,

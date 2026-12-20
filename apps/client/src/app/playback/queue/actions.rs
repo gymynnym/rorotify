@@ -74,6 +74,12 @@ impl Playback {
         self.permits(&rorotify_gam::state::Action::Append { tracks: Vec::new() })
     }
 
+    pub(in crate::app) fn play_now_available(&self) -> bool {
+        self.permits(&rorotify_gam::state::Action::PlayNow {
+            track: Default::default(),
+        })
+    }
+
     pub(in crate::app) fn enqueue_tracks(&mut self, tracks: Vec<Track>) -> anyhow::Result<usize> {
         if self.gam.is_some() {
             let count = tracks.len();

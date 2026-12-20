@@ -122,6 +122,7 @@ library:
   scanning_progress: "%{scanned} / %{total} 検索中"
   search_query_aria: "検索キーワード"
   close_search: "検索を閉じる"
+  track_actions: "曲のその他の操作"
   play_now: "今すぐ再生"
   enqueue: "キューに追加"
   like_track: "お気に入りに追加"

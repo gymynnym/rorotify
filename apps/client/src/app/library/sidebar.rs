@@ -97,14 +97,10 @@ pub(crate) fn render(
                     Button::new("explore")
                         .ghost()
                         .selected(exploring)
-                        .accessibility_label(explore.clone())
                         .when(collapsed, |button| button.size(ui_size(40.)).p_0())
-                        .when(!collapsed, |button| {
-                            button.w_full().h_9().justify_start().label(explore.clone())
-                        })
+                        .when(!collapsed, |button| button.w_full().h_9().justify_start())
                         .map(crate::app::motion::feedback)
-                        .when(collapsed, |action| action.tooltip(explore))
-                        .icon(IconName::Compass)
+                        .icon_with_label(IconName::Compass, explore, collapsed)
                         .target(Target::Explore, cx)
                         .on_click(cx.listener(|client, _, window, cx| client.explore(window, cx)))
                 })
@@ -117,14 +113,10 @@ pub(crate) fn render(
                             Button::new(("library-navigation", index))
                                 .ghost()
                                 .selected(!exploring && tab == item)
-                                .accessibility_label(label.clone())
                                 .when(collapsed, |button| button.size(ui_size(40.)).p_0())
-                                .when(!collapsed, |button| {
-                                    button.w_full().h_9().justify_start().label(label.clone())
-                                })
+                                .when(!collapsed, |button| button.w_full().h_9().justify_start())
                                 .map(crate::app::motion::feedback)
-                                .when(collapsed, |action| action.tooltip(label))
-                                .icon(item.icon())
+                                .icon_with_label(item.icon(), label, collapsed)
                                 .target(
                                     match item {
                                         LibraryTab::Albums => Target::Albums,
@@ -265,12 +257,18 @@ pub(crate) fn render(
                             .ghost()
                             .small()
                             .when(collapsed, |button| button.size(ui_size(40.)).p_0())
-                            .when(!collapsed, |button| {
-                                button.w_full().label(t!("common.retry").into_owned())
-                            })
-                            .accessibility_label(t!("library.retry_saved_aria").into_owned())
+                            .when(!collapsed, |button| button.w_full())
                             .map(crate::app::motion::feedback)
-                            .icon(IconName::RefreshCw)
+                            .icon_with_label(
+                                IconName::RefreshCw,
+                                t!("common.retry").into_owned(),
+                                collapsed,
+                            )
+                            .style(|button| {
+                                button.accessibility_label(
+                                    t!("library.retry_saved_aria").into_owned(),
+                                )
+                            })
                             .target(Target::RetryShelf, cx)
                             .on_click(cx.listener(move |client, _, _, cx| {
                                 client.library.refresh_saved();

@@ -36,6 +36,7 @@ pub(in crate::app) struct Action {
     target: Option<(Target, gpui::WeakEntity<Client>)>,
     click: Option<Rc<Click>>,
     icon: Option<ButtonIcon>,
+    has_label: bool,
     hover_icon: Option<ButtonIcon>,
     icon_color: Option<gpui::Hsla>,
     icon_offset_x: gpui::Pixels,
@@ -50,6 +51,7 @@ pub(in crate::app) fn feedback(button: Button) -> Action {
         target: None,
         click: None,
         icon: None,
+        has_label: false,
         hover_icon: None,
         icon_color: None,
         icon_offset_x: px(0.),
@@ -63,6 +65,22 @@ impl Action {
     pub(in crate::app) fn icon(mut self, icon: IconName) -> Self {
         self.icon = Some(ButtonIcon::Named(icon));
         self
+    }
+
+    pub(in crate::app) fn icon_with_label(
+        mut self,
+        icon: IconName,
+        label: impl Into<gpui::SharedString>,
+        compact: bool,
+    ) -> Self {
+        let label = label.into();
+        if compact {
+            self.button = self.button.accessibility_label(label.clone());
+            return self.icon(icon).tooltip(label);
+        }
+        self.button = self.button.label(label);
+        self.has_label = true;
+        self.icon(icon)
     }
 
     pub(in crate::app) fn icon_path(mut self, path: impl Into<gpui::SharedString>) -> Self {
@@ -275,7 +293,9 @@ impl RenderOnce for Action {
             } else {
                 icon
             };
-            if self.large {
+            if self.has_label {
+                button.icon(crate::app::components::leading_icon(icon))
+            } else if self.large {
                 button.child(icon.size(ui_size(20.)).flex_shrink_0())
             } else if self.icon_offset_x != px(0.) {
                 button.child(
@@ -323,4 +343,27 @@ fn icon_transform(icon: &ButtonIcon, hover: f32, press: f32, pulse: f32) -> Tran
         .with_translation(point(px(direction * hover * 1.5), px(0.)))
         .with_rotation(radians(rotation * hover))
         .with_alpha(1. - press * 0.16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compact_buttons_move_the_label_to_a_tooltip_without_icon_spacing() {
+        let action = |compact| {
+            feedback(Button::new("search")).icon_with_label(IconName::Search, "Search", compact)
+        };
+        let expanded = action(false);
+        assert!(expanded.has_label);
+        assert!(expanded.tooltip.is_none());
+
+        let compact = action(true);
+        assert!(!compact.has_label);
+        assert_eq!(compact.tooltip.as_deref(), Some("Search"));
+        assert!(matches!(
+            compact.icon,
+            Some(ButtonIcon::Named(IconName::Search))
+        ));
+    }
 }

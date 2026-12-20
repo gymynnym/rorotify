@@ -1,6 +1,7 @@
 use super::Gam;
 use crate::app::{
     Client, Overlay,
+    components::leading_icon,
     cursor::{Cursor, Target},
     motion::{PopoverOrigin, feedback, present_popover_from},
 };
@@ -140,7 +141,7 @@ fn menu_item(
                 .w_full()
                 .min_w_0()
                 .items_center()
-                .gap_2()
+                .gap_2p5()
                 .child(icon.xsmall().flex_shrink_0())
                 .child(div().flex_1().min_w_0().truncate().child(label.into())),
         )
@@ -209,7 +210,7 @@ impl RenderOnce for GamMenu {
             .ghost()
             .small()
             .label("Gam")
-            .icon(IconName::Users)
+            .icon(leading_icon(IconName::Users))
             .dropdown_caret(true)
             .open(open)
             .when(self.cursor_mark_active, |button| {

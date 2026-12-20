@@ -26,6 +26,8 @@ Disabling animations under **Settings → Appearance** and saving applies immedi
 
 ## Rendering and Loading States
 
+Buttons and menu items align icons and labels along their vertical centers. The gap scales with the interface. When a button hides its label, it centers the icon and displays the label in a tooltip.
+
 List headers and rows align their horizontal padding, and column widths are constrained so long text does not push adjacent columns.
 
 The playback bar and status bar update in separate GPUI views so that playback position ticks and play/pause state changes do not trigger re-renders across the entire root view. The queue view caches its render output and updates only when track info, ordering, current track, permissions, sidebar layout, or theme changes. List disabled styling is not altered while a playback command is in flight.

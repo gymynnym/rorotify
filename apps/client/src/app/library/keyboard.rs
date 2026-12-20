@@ -36,12 +36,7 @@ impl Library {
         &self.rows_scroll
     }
 
-    pub(in crate::app) fn append_targets(
-        &self,
-        section: Section,
-        available: bool,
-        targets: &mut Vec<Target>,
-    ) {
+    pub(in crate::app) fn append_targets(&self, section: Section, targets: &mut Vec<Target>) {
         match section {
             Section::Library => {
                 targets.extend([Target::Explore, Target::Albums, Target::Playlists]);
@@ -61,11 +56,7 @@ impl Library {
                         .enumerate()
                         .filter_map(|(index, item)| {
                             let enabled = match item {
-                                Item::Song(song) => {
-                                    !song.unavailable
-                                        && available
-                                        && self.collection_action.is_none()
-                                }
+                                Item::Song(song) => !song.unavailable,
                                 Item::Collection(collection) => !collection.id.is_empty(),
                             };
                             enabled.then_some(Target::Item(index + offset))
@@ -179,9 +170,7 @@ impl Client {
             Some(Item::Collection(collection)) if !collection.id.is_empty() => {
                 self.library_collection(collection, action, cx)
             }
-            Some(Item::Song(song)) if self.playback.queue_available() => {
-                self.library_song(&song, action, cx)
-            }
+            Some(Item::Song(song)) => self.library_song(&song, action, cx),
             _ => {}
         }
     }

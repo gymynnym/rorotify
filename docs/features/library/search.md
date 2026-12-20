@@ -16,4 +16,4 @@ Selecting **Explore** in the sidebar opens global Spotify search. The **All** ta
 
 Search runs automatically after 0.5 seconds of inactivity. Pressing `Enter` searches immediately, and clearing the input removes the search filter. Editing the query does not add entries to navigation history. Navigating from results to a detail view and going back restores the query and search scope, and an empty-state message is displayed when no items match.
 
-Track search results also support **Play now**, **Add to queue**, and double-click playback. See [Track List Details](details.md).
+Track rows and cards in search results share the [track controls](details.md#track-controls) from the detail view. Each track card shows the duration or indicates that the track is unavailable.

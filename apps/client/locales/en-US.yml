@@ -122,6 +122,7 @@ library:
   scanning_progress: "Searching %{scanned} / %{total}"
   search_query_aria: "Search query"
   close_search: "Close search"
+  track_actions: "More track actions"
   play_now: "Play now"
   enqueue: "Add to queue"
   like_track: "Like track"
