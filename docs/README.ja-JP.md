@@ -33,6 +33,16 @@ Rorotify（`R(ust) + (G)o`）は **Rust と GPUI** で実装した Spotify 用�
 
 ### ダウンロード
 
+```bash
+# homebrew
+brew tap gymynnym/tap
+brew trust --cask gymynnym/tap/rorotify
+brew install --cask gymynnym/tap/rorotify
+# scoop
+scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
+scoop install gymynnym/rorotify
+```
+
 - **クライアント**: [最新リリース](https://github.com/gymynnym/rorotify/releases/latest)
 - **サーバー**: [GHCR イメージ](https://github.com/gymynnym/rorotify/pkgs/container/rorotify-server)
 

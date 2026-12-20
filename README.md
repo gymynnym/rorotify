@@ -33,6 +33,16 @@ The [Go Gam server](docs/features/gam/connection.md) coordinates WebRTC P2P conn
 
 ### Download
 
+```bash
+# homebrew
+brew tap gymynnym/tap
+brew trust --cask gymynnym/tap/rorotify
+brew install --cask gymynnym/tap/rorotify
+# scoop
+scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
+scoop install gymynnym/rorotify
+```
+
 - **Client**: [Latest release](https://github.com/gymynnym/rorotify/releases/latest)
 - **Server**: [GHCR image](https://github.com/gymynnym/rorotify/pkgs/container/rorotify-server)
 

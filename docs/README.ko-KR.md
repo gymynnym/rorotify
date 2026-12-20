@@ -33,6 +33,16 @@ Rorotify(`R(ust) + (G)o`)는 **Rust와 GPUI**로 구현한 네이티브 Spotify 
 
 ### 다운로드
 
+```bash
+# homebrew
+brew tap gymynnym/tap
+brew trust --cask gymynnym/tap/rorotify
+brew install --cask gymynnym/tap/rorotify
+# scoop
+scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
+scoop install gymynnym/rorotify
+```
+
 - **클라이언트**: [최신 릴리스](https://github.com/gymynnym/rorotify/releases/latest)
 - **서버**: [GHCR 이미지](https://github.com/gymynnym/rorotify/pkgs/container/rorotify-server)
 

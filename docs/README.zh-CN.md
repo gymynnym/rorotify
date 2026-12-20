@@ -33,6 +33,16 @@ Rorotify（`R(ust) + (G)o`）是一款使用 **Rust 和 GPUI** 实现的原生 S
 
 ### 下载
 
+```bash
+# homebrew
+brew tap gymynnym/tap
+brew trust --cask gymynnym/tap/rorotify
+brew install --cask gymynnym/tap/rorotify
+# scoop
+scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
+scoop install gymynnym/rorotify
+```
+
 - **客户端**：[最新发布版本](https://github.com/gymynnym/rorotify/releases/latest)
 - **服务器**：[GHCR 镜像](https://github.com/gymynnym/rorotify/pkgs/container/rorotify-server)
 
