@@ -9,11 +9,10 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/yuin/goldmark"
@@ -51,14 +50,15 @@ func (ids headingIDs) generate(value string) string {
 	return id
 }
 
+var githubMarkdown = goldmark.New(
+	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithRendererOptions(renderer.WithUnsafe()),
+)
+
 func parseMarkdown(source []byte) (document, error) {
-	markdown := goldmark.New(
-		goldmark.WithExtensions(extension.GFM),
-		goldmark.WithRendererOptions(renderer.WithUnsafe()),
-	)
-	root := markdown.Parser().Parse(text.NewReader(source))
+	root := githubMarkdown.Parser().Parse(text.NewReader(source))
 	var rendered bytes.Buffer
-	if err := markdown.Renderer().Render(&rendered, source, root); err != nil {
+	if err := githubMarkdown.Renderer().Render(&rendered, source, root); err != nil {
 		return document{}, err
 	}
 	doc, err := parseHTML(&rendered, true)
@@ -110,7 +110,44 @@ func parseHTML(reader io.Reader, markdown bool) (document, error) {
 	return result, nil
 }
 
-func checkLocal(root, source string, target *url.URL, documents map[string]document) error {
+type documentCache struct {
+	mu      sync.Mutex
+	loaders map[string]func() (document, error)
+}
+
+func newDocumentCache() *documentCache {
+	return &documentCache{loaders: make(map[string]func() (document, error))}
+}
+
+func (cache *documentCache) load(path string) (document, error) {
+	cache.mu.Lock()
+	load := cache.loaders[path]
+	if load == nil {
+		load = sync.OnceValues(func() (document, error) {
+			return readDocument(path)
+		})
+		cache.loaders[path] = load
+	}
+	cache.mu.Unlock()
+	return load()
+}
+
+func readDocument(path string) (document, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return document{}, err
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".md", ".markdown":
+		return parseMarkdown(content)
+	case ".html", ".htm":
+		return parseHTML(bytes.NewReader(content), false)
+	default:
+		return document{}, fmt.Errorf("cannot validate an anchor in this file type")
+	}
+}
+
+func checkLocal(root, source string, target *url.URL, documents *documentCache) error {
 	path := source
 	if target.Path != "" {
 		path = filepath.Join(filepath.Dir(source), filepath.FromSlash(target.Path))
@@ -132,24 +169,9 @@ func checkLocal(root, source string, target *url.URL, documents map[string]docum
 	if info.IsDir() {
 		return fmt.Errorf("cannot validate an anchor in a directory")
 	}
-	doc, ok := documents[path]
-	if !ok {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(filepath.Ext(path)) {
-		case ".md", ".markdown":
-			doc, err = parseMarkdown(content)
-		case ".html", ".htm":
-			doc, err = parseHTML(bytes.NewReader(content), false)
-		default:
-			return fmt.Errorf("cannot validate an anchor in this file type")
-		}
-		if err != nil {
-			return err
-		}
-		documents[path] = doc
+	doc, err := documents.load(path)
+	if err != nil {
+		return err
 	}
 	if !doc.anchors[target.Fragment] {
 		return fmt.Errorf("anchor #%s does not exist", target.Fragment)
@@ -204,38 +226,25 @@ func checkExternal(target *url.URL) error {
 }
 
 func checkMarkdownHyperlinks(root string) error {
-	command := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	command.Dir = root
-	output, err := command.Output()
+	paths, err := repositoryFiles(root, "validation", func(name string) bool {
+		ext := strings.ToLower(filepath.Ext(name))
+		return ext == ".md" || ext == ".markdown"
+	})
 	if err != nil {
-		return fmt.Errorf("failed to list files for validation: %w", err)
+		return err
 	}
-	documents := map[string]document{}
-	for _, name := range strings.Split(string(output), "\x00") {
-		extension := strings.ToLower(filepath.Ext(name))
-		if extension != ".md" && extension != ".markdown" {
-			continue
-		}
-		path := filepath.Join(root, name)
-		content, err := os.ReadFile(path)
+	documents := newDocumentCache()
+	failures, err := checkFiles(paths, func(rel string) ([]string, error) {
+		source := filepath.FromSlash(rel)
+		path := filepath.Join(root, source)
+		doc, err := documents.load(path)
 		if os.IsNotExist(err) {
-			continue
+			return nil, nil
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		doc, err := parseMarkdown(content)
-		if err != nil {
-			return err
-		}
-		documents[path] = doc
-	}
-	var failures []string
-	for path, doc := range documents {
-		source, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
+		var failures []string
 		for _, issue := range doc.issues {
 			failures = append(failures, source+":"+issue)
 		}
@@ -256,9 +265,12 @@ func checkMarkdownHyperlinks(root string) error {
 				failures = append(failures, fmt.Sprintf("%s → %s: %v", source, destination, err))
 			}
 		}
+		return failures, nil
+	})
+	if err != nil {
+		return err
 	}
 	if len(failures) > 0 {
-		slices.Sort(failures)
 		return fmt.Errorf("Markdown validation failed\n%s", strings.Join(failures, "\n"))
 	}
 	return nil

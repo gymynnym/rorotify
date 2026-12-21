@@ -54,7 +54,7 @@ func TestLocalTargets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = checkLocal(root, path, target, map[string]document{})
+			err = checkLocal(root, path, target, newDocumentCache())
 			if (err != nil) != test.wantErr {
 				t.Fatalf("unexpected validation result: %v", err)
 			}
@@ -121,5 +121,25 @@ func TestRepositoryLinks(t *testing.T) {
 	err = checkMarkdownHyperlinks(root)
 	if err == nil || !strings.Contains(err.Error(), "missing.md") || !strings.Contains(err.Error(), "URL target is missing") {
 		t.Fatalf("failed to detect broken links: %v", err)
+	}
+}
+
+func TestSharedLinkTargets(t *testing.T) {
+	root := t.TempDir()
+	if output, err := exec.Command("git", "init", "-q", root).CombinedOutput(); err != nil {
+		t.Fatalf("failed to initialize temporary repository: %v\n%s", err, output)
+	}
+	for name, content := range map[string]string{
+		"a.md":       "# Alpha\n\n[Beta](b.markdown#beta) [Page](page.html#shared) [Missing](b.markdown#missing)\n",
+		"b.markdown": "# Beta\n\n[Alpha](a.md#alpha) [Page](page.html#shared) [Missing](page.html#missing)\n",
+		"page.html":  `<a id="shared" href="not-a-markdown-source.md">Shared</a>`,
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "Markdown validation failed\na.md → b.markdown#missing: anchor #missing does not exist\nb.markdown → page.html#missing: anchor #missing does not exist"
+	if err := checkMarkdownHyperlinks(root); err == nil || err.Error() != want {
+		t.Fatalf("unexpected link diagnostics: %v", err)
 	}
 }

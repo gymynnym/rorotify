@@ -1,12 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -58,18 +58,10 @@ func isCJK(r rune) bool {
 	}
 }
 
-func isBinary(data []byte) bool {
-	sample := data
-	if len(sample) > 8192 {
-		sample = sample[:8192]
-	}
-	return bytes.IndexByte(sample, 0) >= 0
-}
-
 func findCJKInLine(line string) (int, rune, bool) {
 	col := 1
 	for _, r := range line {
-		if isCJK(r) {
+		if r >= utf8.RuneSelf && isCJK(r) {
 			return col, r, true
 		}
 		col++
@@ -77,62 +69,65 @@ func findCJKInLine(line string) (int, rune, bool) {
 	return 0, 0, false
 }
 
-func checkCJKContent(rel string, data []byte) []string {
-	if isBinary(data) {
-		return nil
-	}
+func checkCJKFile(root, rel string) ([]string, error) {
 	var failures []string
-	lines := strings.Split(string(data), "\n")
-	for index, raw := range lines {
-		line := strings.TrimSuffix(raw, "\r")
+	if col, r, found := findCJKInLine(rel); found {
+		failures = append(failures, fmt.Sprintf("%s:0:%d: disallowed CJK character U+%04X in path", rel, col, r))
+	}
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return failures, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return failures, nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	const sampleSize = 8192
+	reader := bufio.NewReaderSize(file, sampleSize)
+	sample, err := reader.Peek(sampleSize)
+	if err != nil && err != io.EOF {
+		return nil, err
+	}
+	if bytes.IndexByte(sample, 0) >= 0 {
+		return failures, nil
+	}
+	for number := 1; ; number++ {
+		line, err := reader.ReadString('\n')
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
 		if col, r, found := findCJKInLine(line); found {
-			failures = append(failures, fmt.Sprintf("%s:%d:%d: disallowed CJK character U+%04X", rel, index+1, col, r))
+			failures = append(failures, fmt.Sprintf("%s:%d:%d: disallowed CJK character U+%04X", rel, number, col, r))
+		}
+		if err == io.EOF {
+			return failures, nil
 		}
 	}
-	return failures
 }
 
 func checkCJKPolicy(root string) error {
-	command := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	command.Dir = root
-	output, err := command.Output()
+	paths, err := repositoryFiles(root, "CJK validation", func(rel string) bool {
+		return !isAllowedCJKPath(rel)
+	})
 	if err != nil {
-		return fmt.Errorf("failed to list files for CJK validation: %w", err)
+		return err
 	}
-	var failures []string
-	for _, name := range strings.Split(string(output), "\x00") {
-		if name == "" {
-			continue
-		}
-		rel := filepath.ToSlash(name)
-		if isAllowedCJKPath(rel) {
-			continue
-		}
-		if col, r, found := findCJKInLine(rel); found {
-			failures = append(failures, fmt.Sprintf("%s:0:%d: disallowed CJK character U+%04X in path", rel, col, r))
-		}
-		path := filepath.Join(root, filepath.FromSlash(rel))
-		info, err := os.Lstat(path)
-		if os.IsNotExist(err) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if !utf8.Valid(data) && isBinary(data) {
-			continue
-		}
-		failures = append(failures, checkCJKContent(rel, data)...)
+	failures, err := checkFiles(paths, func(rel string) ([]string, error) {
+		return checkCJKFile(root, rel)
+	})
+	if err != nil {
+		return err
 	}
 	if len(failures) > 0 {
-		slices.Sort(failures)
 		return fmt.Errorf("CJK policy validation failed (CJK is only allowed in localized {docs,scripts}/**/*.{ko-KR,ja-JP,zh-CN}.md and **/locales/*.yml)\n%s", strings.Join(failures, "\n"))
 	}
 	return nil

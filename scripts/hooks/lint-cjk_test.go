@@ -112,3 +112,18 @@ func TestCheckCJKPolicy(t *testing.T) {
 		t.Errorf("expected config.example.toml violation in error, got:\n%s", msg)
 	}
 }
+
+func TestCheckCJKFileLongFinalLine(t *testing.T) {
+	root := t.TempDir()
+	content := "first\r\n" + strings.Repeat("a", 70000) + "\u00e9\ud55c"
+	if err := os.WriteFile(filepath.Join(root, "guide.md"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	failures, err := checkCJKFile(root, "guide.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failures) != 1 || failures[0] != "guide.md:2:70002: disallowed CJK character U+D55C" {
+		t.Fatalf("unexpected CJK diagnostics: %v", failures)
+	}
+}

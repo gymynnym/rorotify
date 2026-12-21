@@ -4,16 +4,13 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/text"
 )
 
@@ -287,8 +284,7 @@ func validateFeatureListBlock(rel string, block ast.Node, source []byte, expecte
 }
 
 func validateMarkdownIndexContent(rel string, source []byte, expectedTargets []string) []string {
-	md := goldmark.New(goldmark.WithExtensions(extension.GFM))
-	doc := md.Parser().Parse(text.NewReader(source))
+	doc := githubMarkdown.Parser().Parse(text.NewReader(source))
 	blocks := collectTopLevelBlocks(doc)
 
 	var failures []string
@@ -310,54 +306,21 @@ func validateMarkdownIndexContent(rel string, source []byte, expectedTargets []s
 	return failures
 }
 
-func expectedIndexTargets(indexRel string, allFiles map[string]bool) []string {
-	dir := filepath.ToSlash(filepath.Dir(indexRel))
-	base := filepath.Base(filepath.ToSlash(indexRel))
-	locale := markdownLocale(base)
-	childIndexName := indexFilenameForLocale(locale)
-
-	var targets []string
-	for rel := range allFiles {
-		if rel == indexRel {
-			continue
-		}
-		relDir := filepath.ToSlash(filepath.Dir(rel))
-		relBase := filepath.Base(rel)
-
-		if relDir == dir {
-			if isMarkdownFile(relBase) && !isMarkdownIndexFile(relBase) && markdownLocale(relBase) == locale {
-				targets = append(targets, relBase)
-			}
-			continue
-		}
-
-		parentOfRelDir := filepath.ToSlash(filepath.Dir(relDir))
-		if parentOfRelDir == dir && relBase == childIndexName {
-			subdir := filepath.Base(relDir)
-			targets = append(targets, subdir+"/"+relBase)
-		}
-	}
-	slices.Sort(targets)
-	return targets
+type indexScope struct {
+	dir    string
+	locale string
 }
 
 func checkMarkdownIndex(root string) error {
-	command := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	command.Dir = root
-	output, err := command.Output()
+	paths, err := repositoryFiles(root, "Markdown index validation", isMarkdownFile)
 	if err != nil {
-		return fmt.Errorf("failed to list files for Markdown index validation: %w", err)
+		return err
 	}
 
-	allFiles := map[string]bool{}
-	var indexFiles []string
-	for _, name := range strings.Split(string(output), "\x00") {
-		if name == "" {
-			continue
-		}
-		rel := filepath.ToSlash(name)
-		path := filepath.Join(root, filepath.FromSlash(rel))
-		info, err := os.Stat(path)
+	targets := make(map[indexScope][]string)
+	var indexes []string
+	for _, rel := range paths {
+		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -367,26 +330,33 @@ func checkMarkdownIndex(root string) error {
 		if !info.Mode().IsRegular() {
 			continue
 		}
-		allFiles[rel] = true
-		if isMarkdownIndexFile(rel) {
-			indexFiles = append(indexFiles, rel)
-		}
-	}
-	slices.Sort(indexFiles)
 
-	var failures []string
-	for _, rel := range indexFiles {
-		path := filepath.Join(root, filepath.FromSlash(rel))
-		content, err := os.ReadFile(path)
+		base := filepath.Base(rel)
+		scope := indexScope{filepath.Dir(rel), markdownLocale(base)}
+		target := base
+		if isMarkdownIndexFile(base) {
+			indexes = append(indexes, rel)
+			if scope.dir == "." || base != indexFilenameForLocale(scope.locale) {
+				continue
+			}
+			target = filepath.Base(scope.dir) + "/" + base
+			scope.dir = filepath.Dir(scope.dir)
+		}
+		targets[scope] = append(targets[scope], target)
+	}
+	slices.Sort(indexes)
+	failures, err := checkFiles(indexes, func(rel string) ([]string, error) {
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
-			return err
+			return nil, err
 		}
-		expected := expectedIndexTargets(rel, allFiles)
-		failures = append(failures, validateMarkdownIndexContent(rel, content, expected)...)
+		scope := indexScope{filepath.Dir(rel), markdownLocale(filepath.Base(rel))}
+		return validateMarkdownIndexContent(rel, content, targets[scope]), nil
+	})
+	if err != nil {
+		return err
 	}
-
 	if len(failures) > 0 {
-		slices.Sort(failures)
 		return fmt.Errorf("Markdown index validation failed\n%s", strings.Join(failures, "\n"))
 	}
 	return nil
