@@ -49,6 +49,8 @@ fn test_runtime(events: &Sender<PlaybackEvent>) -> PlaybackRuntime<'_> {
     };
     PlaybackRuntime {
         quality: Default::default(),
+        volume: Arc::new(Mutex::new(crate::config::Playback::DEFAULT_VOLUME)),
+        initial_volume: None,
         api: Spotify::new(credentials).unwrap(),
         local: None,
         events,
@@ -178,6 +180,29 @@ fn missing_soloist_key_does_not_interrupt_external_playback() {
 }
 
 #[test]
+fn reconcile_local_volume_preserves_expected_initial_volume_and_tracks_later_changes() {
+    let (events, _receiver) = async_channel::bounded(4);
+    let mut runtime = test_runtime(&events);
+    runtime.set_local_volume(75);
+    runtime.initial_volume = Some(InitialVolume::Pending(75));
+
+    runtime.state.volume = Some(40);
+    runtime.reconcile_local_volume();
+    assert_eq!(runtime.state.volume, Some(75));
+    assert_eq!(runtime.local_volume(), 75);
+
+    runtime.initial_volume = Some(InitialVolume::Pending(75));
+    runtime.state.volume = Some(75);
+    runtime.reconcile_local_volume();
+    assert_eq!(runtime.initial_volume, None);
+    assert_eq!(runtime.state.volume, Some(75));
+
+    runtime.state.volume = Some(62);
+    runtime.reconcile_local_volume();
+    assert_eq!(runtime.local_volume(), 62);
+}
+
+#[test]
 #[ignore = "Requires ROROTIFY_SOLOIST_BIN and local network access"]
 fn unpaired_soloist_stays_available_after_playback_requests() {
     let binary = std::env::var_os("ROROTIFY_SOLOIST_BIN").expect("Specify a Soloist executable");
@@ -194,6 +219,7 @@ fn unpaired_soloist_stays_available_after_playback_requests() {
             key,
             None,
             AudioQuality::SpotifyDefault,
+            crate::config::Playback::DEFAULT_VOLUME,
             directory.path(),
             &directory.path().join("cache"),
         )

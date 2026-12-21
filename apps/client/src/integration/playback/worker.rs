@@ -15,6 +15,7 @@ pub struct PlaybackConnection {
 
 struct Worker {
     quality: Arc<Mutex<AudioQuality>>,
+    volume: Arc<Mutex<u8>>,
     events: WeakSender<PlaybackEvent>,
     handle: thread::JoinHandle<()>,
 }
@@ -68,14 +69,22 @@ impl PlaybackConnection {
         }
     }
 
-    pub fn start(quality: AudioQuality) -> (Self, PlaybackEvents) {
+    pub fn set_volume(&self, volume: u8) {
+        if let Some(worker) = &self.worker {
+            *worker.volume.lock().unwrap() = volume.min(100);
+        }
+    }
+
+    pub fn start(quality: AudioQuality, volume: u8) -> (Self, PlaybackEvents) {
         let quality = Arc::new(Mutex::new(quality));
         let runtime_quality = Arc::clone(&quality);
+        let volume = Arc::new(Mutex::new(volume.min(100)));
+        let runtime_volume = Arc::clone(&volume);
         let (commands, receiver) = async_channel::bounded(16);
         let (events, updates) = async_channel::bounded(64);
         let shutdown = events.downgrade();
         let handle = thread::spawn(move || {
-            if let Err(error) = run(receiver, &events, runtime_quality) {
+            if let Err(error) = run(receiver, &events, runtime_quality, runtime_volume) {
                 let _ = events.send_blocking(PlaybackEvent::Error(error.to_string()));
             }
         });
@@ -84,6 +93,7 @@ impl PlaybackConnection {
                 commands,
                 worker: Some(Worker {
                     quality,
+                    volume,
                     events: shutdown,
                     handle,
                 }),
@@ -189,6 +199,7 @@ mod tests {
             commands,
             worker: Some(Worker {
                 quality: Default::default(),
+                volume: Arc::new(Mutex::new(crate::config::Playback::DEFAULT_VOLUME)),
                 events,
                 handle,
             }),

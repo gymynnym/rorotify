@@ -6,6 +6,7 @@ use rust_i18n::t;
 pub(super) struct PlaybackChanges {
     pub(super) queue: bool,
     pub(super) artwork: bool,
+    pub(super) local_volume: Option<u8>,
 }
 
 impl Playback {
@@ -33,6 +34,19 @@ impl Playback {
                     self.reset_volume_requests();
                 }
                 self.volume_control.observe(state.volume);
+                let is_local = self.active_session_id.is_some()
+                    || state
+                        .device
+                        .as_ref()
+                        .is_some_and(|device| device.id == "@soloist");
+                if is_local
+                    && !self.volume_control.in_flight()
+                    && !self.volume_control.has_pending()
+                    && let Some(volume) = state.volume
+                    && self.state.volume != Some(volume)
+                {
+                    changes.local_volume = Some(volume);
+                }
                 if self.gam.is_none()
                     && let Some(track) = state.track.as_ref()
                 {
@@ -105,7 +119,11 @@ impl Playback {
                 if self.pending_id == Some(id) {
                     self.pending_id = None;
                     self.busy = false;
-                    self.finish_volume(true);
+                    if let Some(volume) = self.finish_volume(true)
+                        && self.is_local_device()
+                    {
+                        changes.local_volume = Some(volume);
+                    }
                     self.error = None;
                     if let Some(intent) = self.intent.take()
                         && self.deferred_end.is_none()
@@ -146,7 +164,7 @@ impl Playback {
                     if !self.volume_control.in_flight() {
                         self.gam_failed();
                     }
-                    self.finish_volume(false);
+                    let _ = self.finish_volume(false);
                     self.pending_id = None;
                     self.busy = false;
                     self.intent = None;
@@ -233,5 +251,57 @@ mod tests {
         player.error = Some("unrelated".into());
         player.apply(auth(true));
         assert_eq!(player.error.as_deref(), Some("unrelated"));
+    }
+
+    #[test]
+    fn local_volume_changes_report_persistence_while_external_devices_do_not() {
+        let (mut player, commands) = playback();
+        let local_device = rorotify_core::Device {
+            id: "@soloist".into(),
+            name: "Rorotify".into(),
+            active: true,
+            restricted: false,
+        };
+        let external_device = rorotify_core::Device {
+            id: "speaker-1".into(),
+            name: "Speaker".into(),
+            active: true,
+            restricted: false,
+        };
+
+        let changes = player.apply(PlaybackEvent::State(rorotify_core::PlaybackState {
+            device: Some(local_device.clone()),
+            volume: Some(64),
+            ..Default::default()
+        }));
+        assert_eq!(changes.local_volume, Some(64));
+
+        player.send(crate::integration::playback::PlaybackCommand::Volume(72));
+        let request = commands.try_recv().unwrap();
+        let changes = player.apply(PlaybackEvent::CommandFinished(request.id));
+        assert_eq!(changes.local_volume, Some(72));
+
+        player.set_volume(35);
+        let reload_request = commands.try_recv().unwrap();
+        assert!(matches!(
+            reload_request.command,
+            crate::integration::playback::PlaybackCommand::Volume(35)
+        ));
+        player.apply(PlaybackEvent::CommandFinished(reload_request.id));
+
+        let changes = player.apply(PlaybackEvent::State(rorotify_core::PlaybackState {
+            device: Some(external_device),
+            volume: Some(85),
+            ..Default::default()
+        }));
+        assert_eq!(changes.local_volume, None);
+
+        player.send(crate::integration::playback::PlaybackCommand::Volume(90));
+        let external_request = commands.try_recv().unwrap();
+        let changes = player.apply(PlaybackEvent::CommandFinished(external_request.id));
+        assert_eq!(changes.local_volume, None);
+
+        player.set_volume(40);
+        assert!(commands.try_recv().is_err());
     }
 }

@@ -388,6 +388,7 @@ config:
     cache_min: "앨범 아트 캐시 용량은 1MB 이상이어야 합니다."
     gam_server_url: "Gam 서버 주소를 확인하세요."
     gam_username_too_long: "Gam 이름이 너무 깁니다."
+    volume: "음량"
     progress_width: "재생 진행 막대 너비 비율"
     path_unknown: "설정 파일 경로를 확인할 수 없습니다."
     fix_config: "config.toml의 오류를 수정하면 저장을 재개합니다. 원본 파일은 변경하지 않았습니다."

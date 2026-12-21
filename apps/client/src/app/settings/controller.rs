@@ -423,6 +423,15 @@ impl Client {
         self.schedule_config_save(cx);
     }
 
+    pub(in crate::app) fn sync_playback_volume(&mut self, volume: u8, cx: &mut Context<Self>) {
+        let volume = volume.min(100);
+        if self.config.value.playback.volume == volume {
+            return;
+        }
+        self.config.value.playback.volume = volume;
+        self.schedule_config_save(cx);
+    }
+
     pub(in crate::app) fn step_zoom(
         &mut self,
         increase: bool,

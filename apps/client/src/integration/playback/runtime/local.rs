@@ -1,4 +1,4 @@
-use super::{PlaybackRuntime, TrackSession};
+use super::{InitialVolume, PlaybackRuntime, TrackSession};
 use crate::integration::{
     playback::{PlaybackCommand, PlaybackEvent},
     soloist::{Soloist, update_local_state},
@@ -18,7 +18,7 @@ impl PlaybackRuntime<'_> {
         }
         self.reconnect_at = Instant::now() + Duration::from_secs(15);
         if let Some(key) = &self.api.credentials.soloist_key {
-            match Soloist::start(key, self.audio_quality()) {
+            match Soloist::start(key, self.audio_quality(), self.local_volume()) {
                 Ok(local) => self.local = Some(local),
                 Err(error) => self.emit(PlaybackEvent::Status(error.to_string())),
             }
@@ -34,7 +34,11 @@ impl PlaybackRuntime<'_> {
             .with_context(|| t!("integration.runtime.api_key_required"))?;
         if self.local.is_none() && !self.paired {
             self.single_track_mode = false;
-            self.local = Some(Soloist::start(key, self.audio_quality())?);
+            self.local = Some(Soloist::start(
+                key,
+                self.audio_quality(),
+                self.local_volume(),
+            )?);
         }
         if let Some(local) = &self.local {
             ensure!(
@@ -59,11 +63,13 @@ impl PlaybackRuntime<'_> {
             .soloist_key
             .as_ref()
             .with_context(|| t!("integration.runtime.api_key_required"))?;
+        let volume = self.local_volume();
         self.session = None;
+        self.initial_volume = None;
         self.local.take();
         self.emit_soloist(false);
         self.local = Some(
-            match Soloist::start_track(key, &track.uri, self.audio_quality()) {
+            match Soloist::start_track(key, &track.uri, self.audio_quality(), volume) {
                 Ok(local) => local,
                 Err(error) => {
                     self.single_track_mode = false;
@@ -77,6 +83,7 @@ impl PlaybackRuntime<'_> {
         self.single_track_mode = true;
         self.remote_polling = false;
         self.paired = true;
+        self.initial_volume = Some(InitialVolume::Pending(volume));
         self.session = Some(TrackSession {
             instance: session_id,
             track: track.clone(),
@@ -85,6 +92,7 @@ impl PlaybackRuntime<'_> {
         self.state = PlaybackState {
             track: Some(track.clone()),
             device: Some(local_device(true, false)),
+            volume: Some(volume),
             ..Default::default()
         };
         self.emit(PlaybackEvent::State(self.state.clone()));
@@ -97,6 +105,7 @@ impl PlaybackRuntime<'_> {
             self.local.take();
         }
         self.session = None;
+        self.initial_volume = None;
         self.state.track = None;
         self.state.position_ms = 0;
         self.state.observed_at = Instant::now();
@@ -113,7 +122,12 @@ impl PlaybackRuntime<'_> {
             .soloist_key
             .as_ref()
             .with_context(|| t!("integration.runtime.api_key_required"))?;
-        self.local = Some(Soloist::start(key, self.audio_quality())?);
+        self.local = Some(Soloist::start(
+            key,
+            self.audio_quality(),
+            self.local_volume(),
+        )?);
+        self.initial_volume = None;
         self.single_track_mode = false;
         self.remote_polling = false;
 
@@ -151,7 +165,16 @@ impl PlaybackRuntime<'_> {
                     self.devices_at = Instant::now();
                     self.poll_at = Instant::now();
                 }
+                if kind == "command_result"
+                    && value["command"] == "set_volume"
+                    && matches!(self.initial_volume, Some(InitialVolume::Reapplying(_)))
+                {
+                    self.initial_volume = None;
+                }
                 if kind == "error" {
+                    if matches!(self.initial_volume, Some(InitialVolume::Reapplying(_))) {
+                        self.initial_volume = None;
+                    }
                     self.emit(PlaybackEvent::Error(
                         t!("integration.runtime.playback_rejected").into_owned(),
                     ));
@@ -164,6 +187,9 @@ impl PlaybackRuntime<'_> {
                     if self.single_track_mode {
                         self.state.device = Some(local_device(true, false));
                     }
+                    if matches!(kind, "playback_state" | "volume_changed") {
+                        self.reconcile_local_volume();
+                    }
                     if let Some(session) = &mut self.session {
                         session.observe(&self.state);
                     }
@@ -172,6 +198,7 @@ impl PlaybackRuntime<'_> {
             }
             Ok(None) => {}
             Err(error) => {
+                self.initial_volume = None;
                 if let Some(session) = self.session.take() {
                     let success = self
                         .local
@@ -187,6 +214,7 @@ impl PlaybackRuntime<'_> {
                     self.state.position_ms = self.state.position();
                     self.state.observed_at = Instant::now();
                     self.state.playing = false;
+                    self.state.volume = Some(self.local_volume());
                     self.state.device = Some(local_device(false, false));
                     self.emit(PlaybackEvent::State(self.state.clone()));
                     self.emit(PlaybackEvent::TrackEnded {
@@ -198,6 +226,36 @@ impl PlaybackRuntime<'_> {
                     self.emit(PlaybackEvent::Status(error.to_string()));
                 }
                 self.emit_soloist(false);
+            }
+        }
+    }
+
+    pub(super) fn reconcile_local_volume(&mut self) {
+        match self.initial_volume {
+            Some(InitialVolume::Pending(expected)) => {
+                if self.state.volume == Some(expected) {
+                    self.initial_volume = None;
+                } else {
+                    self.state.volume = Some(expected);
+                    let reapplied = self.local.as_mut().is_some_and(|local| {
+                        local
+                            .send("set_volume", serde_json::json!({ "volume": expected }))
+                            .is_ok()
+                    });
+                    self.initial_volume = reapplied.then_some(InitialVolume::Reapplying(expected));
+                }
+            }
+            Some(InitialVolume::Reapplying(expected)) => {
+                if self.state.volume == Some(expected) {
+                    self.initial_volume = None;
+                } else {
+                    self.state.volume = Some(expected);
+                }
+            }
+            None => {
+                if let Some(volume) = self.state.volume {
+                    self.set_local_volume(volume);
+                }
             }
         }
     }

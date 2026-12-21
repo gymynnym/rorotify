@@ -88,6 +88,9 @@ impl Client {
             self.playback
                 .set_audio_quality(self.config.value.playback.audio_quality);
         }
+        if previous.playback.volume != self.config.value.playback.volume {
+            self.playback.set_volume(self.config.value.playback.volume);
+        }
         if previous.playback.external_device_queue
             != self.config.value.playback.external_device_queue
         {

@@ -766,4 +766,28 @@ mod tests {
         let invalid = ConfigStore::from_path(fixture.path());
         assert!(invalid.is_blocked());
     }
+
+    #[test]
+    fn playback_volume_defaults_validates_range_and_persists() {
+        let fixture = Fixture::new();
+        fs::write(fixture.path(), "[playback]\nprogress_bar_size = 0.8\n").unwrap();
+        let mut store = ConfigStore::from_path(fixture.path());
+        assert!(!store.is_blocked());
+        assert_eq!(
+            store.value.playback.volume,
+            crate::config::Playback::DEFAULT_VOLUME
+        );
+
+        for volume in [0, 35, 100] {
+            store.value.playback.volume = volume;
+            store.save().unwrap();
+            store = ConfigStore::from_path(fixture.path());
+            assert!(!store.is_blocked());
+            assert_eq!(store.value.playback.volume, volume);
+        }
+
+        for invalid in ["[playback]\nvolume = 101\n", "[playback]\nvolume = -1\n"] {
+            assert!(parse(invalid).is_err());
+        }
+    }
 }

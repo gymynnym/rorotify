@@ -34,17 +34,30 @@ pub(super) struct VolumeControl {
 
 impl Default for VolumeControl {
     fn default() -> Self {
-        Self {
-            audible: 50,
-            pending: None,
-            sent: None,
-        }
+        Self::new(crate::config::Playback::DEFAULT_VOLUME)
     }
 }
 
 impl VolumeControl {
+    pub(super) fn new(initial: u8) -> Self {
+        let clamped = initial.min(100);
+        Self {
+            audible: if clamped > 0 {
+                clamped
+            } else {
+                crate::config::Playback::DEFAULT_VOLUME
+            },
+            pending: None,
+            sent: None,
+        }
+    }
+
     pub(super) fn in_flight(&self) -> bool {
         self.sent.is_some()
+    }
+
+    pub(super) fn has_pending(&self) -> bool {
+        self.pending.is_some()
     }
 
     pub(super) fn observe(&mut self, volume: Option<u8>) {
@@ -122,14 +135,14 @@ impl Playback {
         }
     }
 
-    pub(super) fn finish_volume(&mut self, success: bool) {
-        if let Some(volume) = self.volume_control.sent.take()
-            && success
-            && self.state.volume.is_some()
-        {
+    pub(super) fn finish_volume(&mut self, success: bool) -> Option<u8> {
+        let volume = self.volume_control.sent.take()?;
+        if success && self.state.volume.is_some() {
             self.state.volume = Some(volume);
             self.volume_control.observe(Some(volume));
+            return Some(volume);
         }
+        None
     }
 
     pub(super) fn reset_volume_requests(&mut self) {

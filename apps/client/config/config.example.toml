@@ -42,6 +42,7 @@ view_mode = "grid"
 
 [playback]
 audio_quality = "lossless"
+volume = 50
 progress_bar_size = 1.0
 external_device_queue = true
 

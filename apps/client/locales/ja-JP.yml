@@ -388,6 +388,7 @@ config:
     cache_min: "アートワークキャッシュ上限は1MB以上である必要があります。"
     gam_server_url: "GamサーバーURLを確認してください。"
     gam_username_too_long: "Gam表示名が長すぎます。"
+    volume: "音量"
     progress_width: "プログレスバー幅の比率"
     path_unknown: "設定ファイルのパスを特定できません。"
     fix_config: "config.toml のエラーを修正すると保存を再開します。元のファイルは変更されていません。"

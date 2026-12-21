@@ -36,7 +36,8 @@ impl Playback {
     }
 
     pub(crate) fn new(settings: &crate::config::Playback, cx: &mut Context<Client>) -> Self {
-        let (connection, mut events) = PlaybackConnection::start(settings.audio_quality);
+        let (connection, mut events) =
+            PlaybackConnection::start(settings.audio_quality, settings.volume);
         let (queue, queue_store) = QueueStore::load(cx);
         let task = cx.spawn(async move |client, cx| {
             while let Ok(event) = events.recv().await {
@@ -56,6 +57,9 @@ impl Playback {
                         let needs_full_refresh =
                             !client.playback.authenticated() || user_updated || refresh_settings;
                         let changes = client.playback.apply(event);
+                        if let Some(volume) = changes.local_volume {
+                            client.sync_playback_volume(volume, cx);
+                        }
                         if user_updated
                             && let Some(url) = client
                                 .playback
@@ -128,7 +132,7 @@ impl Playback {
             user_name: None,
             user_avatar: None,
             gam: None,
-            volume_control: Default::default(),
+            volume_control: super::volume::VolumeControl::new(settings.volume),
             queue_scroll: Default::default(),
             queue_rows: Default::default(),
             connection,
@@ -171,6 +175,26 @@ impl Playback {
 
     pub(in crate::app) fn set_audio_quality(&self, quality: crate::config::AudioQuality) {
         self.connection.set_audio_quality(quality);
+    }
+
+    pub(in crate::app) fn set_volume(&mut self, volume: u8) {
+        let volume = volume.min(100);
+        self.connection.set_volume(volume);
+        self.volume_control.observe(Some(volume));
+        if self.is_local_device() && self.state.volume.is_some() {
+            self.send(crate::integration::playback::PlaybackCommand::Volume(
+                volume,
+            ));
+        }
+    }
+
+    pub(super) fn is_local_device(&self) -> bool {
+        self.active_session_id.is_some()
+            || self
+                .state
+                .device
+                .as_ref()
+                .is_some_and(|device| device.id == "@soloist")
     }
 
     pub(in crate::app) fn dismissable_error(&self) -> bool {

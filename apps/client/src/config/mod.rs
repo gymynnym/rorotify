@@ -111,6 +111,16 @@ impl Config {
             }
             .validate()?;
         }
+        ensure!(
+            self.playback.volume <= 100,
+            "{}",
+            t!(
+                "config.error.range",
+                label = t!("config.error.volume"),
+                min = 0,
+                max = 100
+            )
+        );
         bounded(
             self.playback.progress_bar_size,
             0.,
@@ -428,13 +438,18 @@ pub(crate) enum AudioQuality {
 #[serde(default)]
 pub(crate) struct Playback {
     pub audio_quality: AudioQuality,
+    pub volume: u8,
     pub progress_bar_size: f32,
     pub external_device_queue: bool,
+}
+impl Playback {
+    pub const DEFAULT_VOLUME: u8 = 50;
 }
 impl Default for Playback {
     fn default() -> Self {
         Self {
             audio_quality: AudioQuality::default(),
+            volume: Self::DEFAULT_VOLUME,
             progress_bar_size: 1.,
             external_device_queue: true,
         }

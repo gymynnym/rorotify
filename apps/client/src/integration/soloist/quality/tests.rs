@@ -164,7 +164,7 @@ fn live_soloist_audio_quality() {
     assert!(!api.state().unwrap().playing, "Spotify is already playing");
     let key = api.credentials.soloist_key.as_deref().unwrap();
     let mut local =
-        Soloist::launch_in(key, Some(&uri), quality, &root, &root.join("cache")).unwrap();
+        Soloist::launch_in(key, Some(&uri), quality, 50, &root, &root.join("cache")).unwrap();
     local.wait_authenticated().unwrap();
     let deadline = Instant::now() + Duration::from_secs(14);
     let mut state = rorotify_core::PlaybackState::default();

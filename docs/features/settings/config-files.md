@@ -28,7 +28,7 @@ The app watches `config.toml`, `themes.toml`, and `keybindings.toml`. When you s
 
 Each watched file is validated independently. If a file has invalid syntax or values, Rorotify keeps the last valid configuration for that file and displays an error. If a file is already invalid at startup, defaults are applied. Saving a fixed file reloads the valid configuration and clears the error notice.
 
-Library tab selection, view mode, sidebar collapse state, and window position auto-save on direct interaction. During auto-save, Rorotify updates only the keys it modified against the latest file on disk, preserving existing comments and unknown keys; if the same key is edited externally while an auto-save is pending, the external value takes precedence. Values currently being edited in the Settings dialog are preserved, and saving is aborted if the same key was changed differently on disk so you can reopen the dialog to inspect the latest values. All config writes use temporary file creation and atomic replacement with Unix permissions restricted to owner read/write.
+Library tab selection, view mode, sidebar collapse state, local playback volume, and window position auto-save on direct interaction. During auto-save, Rorotify updates only the keys it modified against the latest file on disk, preserving existing comments and unknown keys; if the same key is edited externally while an auto-save is pending, the external value takes precedence. Values currently being edited in the Settings dialog are preserved, and saving is aborted if the same key was changed differently on disk so you can reopen the dialog to inspect the latest values. All config writes use temporary file creation and atomic replacement with Unix permissions restricted to owner read/write.
 
 Some settings take effect on the next lifecycle event rather than retroactively: `window.x` and `window.y` are applied on the next window restoration, and changing `gam.server_url` keeps any active Gam group alive and applies on the next connection.
 
@@ -56,6 +56,7 @@ Some settings take effect on the next lifecycle event rather than retroactively:
 | `library.selected_tab` | `albums` or `playlists` |
 | `library.view_mode` | `grid` or `table` for library browsing and search views. Detail track lists always use list view. |
 | `playback.audio_quality` | [Local audio playback quality](../integration/soloist.md#audio-quality). Requests `lossless` when omitted. `default` restores Spotify's existing setting. Also supports `normal`, `high`, and `very_high`. |
+| `playback.volume` | [Local playback volume](../playback/volume.md), integer `0`–`100` (default `50`). Auto-saved on local volume changes and preserved across tracks and restarts. |
 | `playback.progress_bar_size` | Width ratio of the progress bar area, `0`–`1` |
 | `playback.external_device_queue` | Whether to send the upcoming queue along with the current track when switching to or playing on an external device (default `true`). When `false`, only the current track is sent. |
 | `cache.artwork.enabled` | Whether the album artwork cache is enabled |

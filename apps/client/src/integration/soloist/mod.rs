@@ -30,12 +30,12 @@ pub struct Soloist {
 }
 
 impl Soloist {
-    pub fn start(key: &str, quality: AudioQuality) -> Result<Self> {
-        Self::launch(key, None, quality)
+    pub fn start(key: &str, quality: AudioQuality, volume: u8) -> Result<Self> {
+        Self::launch(key, None, quality, volume)
     }
 
-    pub fn start_track(key: &str, uri: &str, quality: AudioQuality) -> Result<Self> {
-        let mut local = Self::launch(key, Some(uri), quality)?;
+    pub fn start_track(key: &str, uri: &str, quality: AudioQuality, volume: u8) -> Result<Self> {
+        let mut local = Self::launch(key, Some(uri), quality, volume)?;
         local.wait_authenticated()?;
         Ok(local)
     }
@@ -67,19 +67,20 @@ impl Soloist {
         }
     }
 
-    fn launch(key: &str, track: Option<&str>, quality: AudioQuality) -> Result<Self> {
+    fn launch(key: &str, track: Option<&str>, quality: AudioQuality, volume: u8) -> Result<Self> {
         let root = install::install_directory()?;
         let cache = dirs::cache_dir()
             .with_context(|| t!("integration.soloist.cache_dir_missing"))?
             .join("rorotify")
             .join("soloist");
-        Self::launch_in(key, track, quality, &root, &cache)
+        Self::launch_in(key, track, quality, volume, &root, &cache)
     }
 
     pub(in crate::integration) fn launch_in(
         key: &str,
         track: Option<&str>,
         quality: AudioQuality,
+        volume: u8,
         root: &Path,
         cache: &Path,
     ) -> Result<Self> {
@@ -123,25 +124,13 @@ impl Soloist {
             root,
             std::env::var_os("ROROTIFY_SOLOIST_BIN").map(PathBuf::from),
         );
-        let mut command = std::process::Command::new(binary);
-        command
-            .args(["--device-name", "Rorotify", "--api-key", key])
-            .arg("--data-dir")
-            .arg(&state)
-            .arg("--cache-dir")
-            .arg(cache)
-            .args(["--cache-size", "100", "--ws", "127.0.0.1:0"])
-            .stdin(Stdio::null())
-            .stdout(stdout)
-            .stderr(stderr);
+        let mut command = launch_command(binary, key, &state, &cache, volume, track);
+        command.stdin(Stdio::null()).stdout(stdout).stderr(stderr);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
-        }
-        if let Some(uri) = track {
-            command.args(["--single-track", uri]);
         }
         let child = command
             .spawn()
@@ -376,6 +365,36 @@ fn failure_message(log: &str, secret_key: &str) -> Option<String> {
     })
 }
 
+fn launch_command(
+    binary: PathBuf,
+    key: &str,
+    state: &Path,
+    cache: &Path,
+    volume: u8,
+    track: Option<&str>,
+) -> std::process::Command {
+    let initial_volume = volume.min(100).to_string();
+    let mut command = std::process::Command::new(binary);
+    command
+        .args(["--device-name", "Rorotify", "--api-key", key])
+        .arg("--data-dir")
+        .arg(state)
+        .arg("--cache-dir")
+        .arg(cache)
+        .args([
+            "--cache-size",
+            "100",
+            "--ws",
+            "127.0.0.1:0",
+            "--initial-volume",
+            &initial_volume,
+        ]);
+    if let Some(uri) = track {
+        command.args(["--single-track", uri]);
+    }
+    command
+}
+
 fn binary_filename() -> String {
     format!("soloist{}", std::env::consts::EXE_SUFFIX)
 }
@@ -465,5 +484,44 @@ mod tests {
         let local_bin = dir.path().join(&expected_name);
         fs::write(&local_bin, b"").unwrap();
         assert_eq!(resolve_binary(dir.path(), None), local_bin);
+    }
+
+    #[test]
+    fn launch_command_passes_clamped_initial_volume_and_optional_single_track() {
+        let state = Path::new("/tmp/state");
+        let cache = Path::new("/tmp/cache");
+        let args = |volume, track| {
+            launch_command(PathBuf::from("soloist"), "key", state, cache, volume, track)
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+
+        let single = args(75, Some("spotify:track:abc"));
+        assert!(
+            single
+                .windows(2)
+                .any(|pair| pair == ["--initial-volume", "75"])
+        );
+        assert!(
+            single
+                .windows(2)
+                .any(|pair| pair == ["--single-track", "spotify:track:abc"])
+        );
+
+        let clamped = args(150, None);
+        assert!(
+            clamped
+                .windows(2)
+                .any(|pair| pair == ["--initial-volume", "100"])
+        );
+        assert!(!clamped.iter().any(|arg| arg == "--single-track"));
+
+        let muted = args(0, Some("spotify:track:abc"));
+        assert!(
+            muted
+                .windows(2)
+                .any(|pair| pair == ["--initial-volume", "0"])
+        );
     }
 }

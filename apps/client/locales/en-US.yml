@@ -388,6 +388,7 @@ config:
     cache_min: "Artwork cache limits must be at least 1 MB."
     gam_server_url: "Check the Gam server URL."
     gam_username_too_long: "Gam display name is too long."
+    volume: "Volume"
     progress_width: "Progress bar width ratio"
     path_unknown: "Could not determine the config file path."
     fix_config: "Correct config.toml to resume saving. The original file is unchanged."

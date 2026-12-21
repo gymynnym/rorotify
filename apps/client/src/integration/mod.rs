@@ -18,11 +18,8 @@ pub fn check() -> anyhow::Result<()> {
     api.devices()?;
     println!("Spotify devices: connected");
     if let Some(key) = &api.credentials.soloist_key {
-        let quality = crate::config::ConfigStore::load()
-            .value
-            .playback
-            .audio_quality;
-        let mut local = soloist::Soloist::start(key, quality)?;
+        let playback = crate::config::ConfigStore::load().value.playback;
+        let mut local = soloist::Soloist::start(key, playback.audio_quality, playback.volume)?;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while std::time::Instant::now() < deadline {
             if let Some(value) = local.read()?

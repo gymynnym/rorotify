@@ -388,6 +388,7 @@ config:
     cache_min: "封面缓存上限至少为 1 MB。"
     gam_server_url: "请检查 Gam 服务器地址。"
     gam_username_too_long: "Gam 显示名称过长。"
+    volume: "音量"
     progress_width: "进度条宽度比例"
     path_unknown: "无法确定配置文件路径。"
     fix_config: "修正 config.toml 中的错误后即可恢复保存。原文件未被修改。"

@@ -43,14 +43,23 @@ impl TrackSession {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum InitialVolume {
+    Pending(u8),
+    Reapplying(u8),
+}
+
 pub(super) fn run(
     commands: Receiver<PlaybackRequest>,
     events: &Sender<PlaybackEvent>,
     quality: Arc<Mutex<AudioQuality>>,
+    volume: Arc<Mutex<u8>>,
 ) -> Result<()> {
     let credentials = Credentials::load()?;
     let mut runtime = PlaybackRuntime {
         quality,
+        volume,
+        initial_volume: None,
         api: Spotify::new(credentials)?,
         local: None,
         events,
@@ -104,6 +113,8 @@ pub(super) fn run(
 
 struct PlaybackRuntime<'a> {
     quality: Arc<Mutex<AudioQuality>>,
+    volume: Arc<Mutex<u8>>,
+    initial_volume: Option<InitialVolume>,
     api: Spotify,
     local: Option<Soloist>,
     events: &'a Sender<PlaybackEvent>,
@@ -121,6 +132,14 @@ struct PlaybackRuntime<'a> {
 impl PlaybackRuntime<'_> {
     fn audio_quality(&self) -> AudioQuality {
         *self.quality.lock().unwrap()
+    }
+
+    fn local_volume(&self) -> u8 {
+        (*self.volume.lock().unwrap()).min(100)
+    }
+
+    fn set_local_volume(&self, volume: u8) {
+        *self.volume.lock().unwrap() = volume.min(100);
     }
 
     fn emit(&self, event: PlaybackEvent) {
@@ -151,6 +170,7 @@ impl PlaybackRuntime<'_> {
             bail!("{}", t!("integration.soloist.external_process"));
         }
         self.local.take();
+        self.initial_volume = None;
         self.paired = false;
         self.single_track_mode = false;
         self.reconnect_at = Instant::now();
@@ -169,6 +189,7 @@ impl PlaybackRuntime<'_> {
             local.active = false;
         }
         self.session = None;
+        self.initial_volume = None;
         self.single_track_mode = false;
         self.emit_soloist(false);
     }
@@ -232,6 +253,7 @@ impl PlaybackRuntime<'_> {
                     self.state.position_ms = self.state.position();
                     self.state.observed_at = Instant::now();
                     self.state.playing = false;
+                    self.state.volume = Some(self.local_volume());
                     self.state.device = Some(local::local_device(true, false));
                     self.emit(PlaybackEvent::State(self.state.clone()));
                     self.emit_soloist(true);
@@ -291,7 +313,12 @@ impl PlaybackRuntime<'_> {
             self.state.playing = matches!(request.command, PlaybackCommand::Play);
         }
         if let PlaybackCommand::Volume(volume) = request.command {
-            self.state.volume = Some(volume);
+            let clamped = volume.min(100);
+            self.state.volume = Some(clamped);
+            if local_target {
+                self.initial_volume = None;
+                self.set_local_volume(clamped);
+            }
         }
         if let PlaybackCommand::Transfer(id) = &request.command
             && id != "@soloist"
