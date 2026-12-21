@@ -2,9 +2,15 @@ use anyhow::{Context, Result, ensure};
 use gpui_kit::component::{ThemeConfig, ThemeMode, try_parse_color};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
+use toml_edit::DocumentMut;
 
 const DEFAULTS: &str = include_str!("../../config/themes.example.toml");
+const BUNDLED_THEME_ADDITIONS: &[&str] = &["christmas"];
 pub(crate) const MAX_RADIUS: usize = 32;
 pub(crate) const DEFAULT_RADIUS: usize = 6;
 pub(crate) const DEFAULT_RADIUS_LG: usize = 8;
@@ -175,9 +181,24 @@ pub(crate) struct Themes {
     pub error: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct ThemeSyncState {
+    synced: BTreeSet<String>,
+}
+
 impl Themes {
-    pub fn load(path: Option<&Path>) -> Self {
-        match Self::read(path) {
+    pub fn default_state_path() -> Option<PathBuf> {
+        dirs::home_dir().map(|home| {
+            home.join(".local")
+                .join("state")
+                .join("rorotify")
+                .join("themes.toml")
+        })
+    }
+
+    pub fn load(path: Option<&Path>, state_path: Option<&Path>) -> Self {
+        match Self::read(path, state_path) {
             Ok(entries) => Self {
                 entries,
                 error: None,
@@ -189,13 +210,26 @@ impl Themes {
         }
     }
 
-    fn read(path: Option<&Path>) -> Result<BTreeMap<String, ThemeEntry>> {
+    fn read(
+        path: Option<&Path>,
+        state_path: Option<&Path>,
+    ) -> Result<BTreeMap<String, ThemeEntry>> {
         let Some(path) = path else {
             return Ok(BTreeMap::new());
         };
         let text = super::store::read_or_create(path, DEFAULTS)
             .with_context(|| t!("config.themes.read_failed"))?;
-        Self::parse(&text)
+        let entries = Self::parse(&text)?;
+        match state_path {
+            Some(state_path) => Ok(sync_bundled_themes(
+                path,
+                state_path,
+                &text,
+                entries,
+                BUNDLED_THEME_ADDITIONS,
+            )),
+            None => Ok(entries),
+        }
     }
 
     pub(crate) fn parse(text: &str) -> Result<BTreeMap<String, ThemeEntry>> {
@@ -236,6 +270,120 @@ impl Themes {
             ThemeMode::Dark => entry.dark.as_ref(),
         }
     }
+}
+
+fn sync_bundled_themes(
+    path: &Path,
+    state_path: &Path,
+    original: &str,
+    entries: BTreeMap<String, ThemeEntry>,
+    additions: &[&str],
+) -> BTreeMap<String, ThemeEntry> {
+    let mut state = load_sync_state(state_path);
+    let pending: Vec<&str> = additions
+        .iter()
+        .copied()
+        .filter(|name| !state.synced.contains(*name))
+        .collect();
+    if pending.is_empty() {
+        return entries;
+    }
+
+    let missing: Vec<&str> = pending
+        .iter()
+        .copied()
+        .filter(|name| !entries.contains_key(*name))
+        .collect();
+    if missing.is_empty() {
+        state.synced.extend(pending.into_iter().map(str::to_owned));
+        let _ = save_sync_state(state_path, &state);
+        return entries;
+    }
+
+    let Ok(updated_entries) = append_bundled_themes(path, original, &missing) else {
+        return entries;
+    };
+    state.synced.extend(pending.into_iter().map(str::to_owned));
+    let _ = save_sync_state(state_path, &state);
+    updated_entries
+}
+
+fn load_sync_state(path: &Path) -> ThemeSyncState {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|text| toml::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)).ok())
+        .unwrap_or_default()
+}
+
+fn save_sync_state(path: &Path, state: &ThemeSyncState) -> Result<()> {
+    let encoded = toml::to_string_pretty(state)?;
+    super::store::write_temporary(path, encoded.as_bytes())?
+        .persist(path)
+        .with_context(|| t!("config.error.save_failed"))?;
+    Ok(())
+}
+
+fn append_bundled_themes(
+    path: &Path,
+    original: &str,
+    names: &[&str],
+) -> Result<BTreeMap<String, ThemeEntry>> {
+    let blocks = extract_bundled_theme_blocks(names)?;
+    let updated = append_blocks(original, &blocks);
+    let entries = Themes::parse(&updated)?;
+    let temporary = super::store::write_temporary(path, updated.as_bytes())?;
+    ensure!(
+        fs::read_to_string(path).with_context(|| t!("config.themes.read_failed"))? == original,
+        "{}",
+        t!("config.error.save_conflict")
+    );
+    temporary
+        .persist(path)
+        .with_context(|| t!("config.error.save_failed"))?;
+    Ok(entries)
+}
+
+fn extract_bundled_theme_blocks(names: &[&str]) -> Result<Vec<String>> {
+    let defaults_doc: DocumentMut = DEFAULTS
+        .strip_prefix('\u{feff}')
+        .unwrap_or(DEFAULTS)
+        .parse()?;
+    let mut blocks = Vec::with_capacity(names.len());
+    for name in names {
+        let item = defaults_doc
+            .get(name)
+            .with_context(|| format!("missing bundled theme {name}"))?;
+        let mut snippet = DocumentMut::new();
+        snippet.insert(name, item.clone());
+        let block = snippet.to_string();
+        let trimmed = block.trim();
+        ensure!(!trimmed.is_empty(), "empty bundled theme {name}");
+        blocks.push(trimmed.to_owned());
+    }
+    Ok(blocks)
+}
+
+fn append_blocks(original: &str, blocks: &[String]) -> String {
+    let newline = if original.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let joined = blocks.join("\n\n").replace('\n', newline);
+    let content = original.strip_prefix('\u{feff}').unwrap_or(original);
+    if content.trim().is_empty() {
+        return format!("{original}{joined}{newline}");
+    }
+    let separator = if original.ends_with("\r\n\r\n") || original.ends_with("\n\n") {
+        ""
+    } else if original.ends_with('\n') {
+        newline
+    } else if newline == "\r\n" {
+        "\r\n\r\n"
+    } else {
+        "\n\n"
+    };
+    format!("{original}{separator}{joined}{newline}")
 }
 
 #[cfg(test)]
@@ -307,7 +455,8 @@ fg_color = "#eceff4"
     fn rejects_invalid_colors_radii_and_unknown_fields_and_preserves_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("themes.toml");
-        let loaded = Themes::load(Some(&path));
+        let state_path = dir.path().join("state").join("themes.toml");
+        let loaded = Themes::load(Some(&path), Some(&state_path));
         assert!(loaded.error.is_none());
         assert_eq!(fs::read_to_string(&path).unwrap(), DEFAULTS);
         assert_eq!(loaded.entries, Themes::parse(DEFAULTS).unwrap());
@@ -321,7 +470,7 @@ fg_color = "#eceff4"
             "[bad.dark]\nunknown_key = \"#000000\"\n",
         ] {
             fs::write(&path, invalid).unwrap();
-            let loaded = Themes::load(Some(&path));
+            let loaded = Themes::load(Some(&path), Some(&state_path));
             assert!(loaded.error.is_some());
             assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
         }
@@ -369,5 +518,135 @@ fg_color = "#eceff4"
         assert_eq!(config.colors.background.as_deref(), Some("#1e1e2e"));
         assert_eq!(config.colors.foreground.as_deref(), Some("#cdd6f4"));
         assert_eq!(config.colors.primary.as_deref(), Some("#89b4fa"));
+
+        let blocks = extract_bundled_theme_blocks(BUNDLED_THEME_ADDITIONS).unwrap();
+        assert_eq!(blocks.len(), BUNDLED_THEME_ADDITIONS.len());
+        assert!(blocks[0].starts_with("[christmas.light]\n"));
+        assert!(!blocks[0].contains("[christmas]\n"));
+        let extracted = Themes::parse(&blocks.join("\n\n")).unwrap();
+        for name in BUNDLED_THEME_ADDITIONS {
+            assert_eq!(extracted.get(*name), entries.get(*name));
+        }
+    }
+
+    #[test]
+    fn syncs_new_bundled_themes_once_preserving_comments_and_user_deletions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("themes.toml");
+        let state_path = dir.path().join("state").join("themes.toml");
+        let existing =
+            "# My custom themes\n[custom.dark]\nradius = 4 # sharp\nbg_color = \"#121212\"\n";
+        fs::write(&path, existing).unwrap();
+
+        let loaded = Themes::load(Some(&path), Some(&state_path));
+        assert!(loaded.error.is_none());
+        assert!(loaded.entries.contains_key("custom"));
+        assert!(loaded.entries.contains_key("christmas"));
+        assert!(!loaded.entries.contains_key("nord"));
+        assert_eq!(
+            loaded.entries["christmas"],
+            Themes::parse(DEFAULTS).unwrap()["christmas"]
+        );
+
+        let updated = fs::read_to_string(&path).unwrap();
+        assert!(updated.starts_with(existing));
+        assert!(updated.contains("\n\n[christmas.light]\n"));
+        assert!(updated.contains("\n\n[christmas.dark]\n"));
+        assert!(load_sync_state(&state_path).synced.contains("christmas"));
+
+        fs::write(&path, existing).unwrap();
+        let reloaded = Themes::load(Some(&path), Some(&state_path));
+        assert!(reloaded.error.is_none());
+        assert!(!reloaded.entries.contains_key("christmas"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), existing);
+    }
+
+    #[test]
+    fn preserves_existing_user_defined_theme_with_same_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("themes.toml");
+        let state_path = dir.path().join("state").join("themes.toml");
+        let custom_christmas = "[christmas.dark]\nbg_color = \"#111111\"\n";
+        fs::write(&path, custom_christmas).unwrap();
+
+        let loaded = Themes::load(Some(&path), Some(&state_path));
+        assert!(loaded.error.is_none());
+        assert_eq!(fs::read_to_string(&path).unwrap(), custom_christmas);
+        assert!(loaded.variant("christmas", ThemeMode::Light).is_none());
+        assert_eq!(
+            loaded
+                .variant("christmas", ThemeMode::Dark)
+                .unwrap()
+                .bg_color
+                .as_deref(),
+            Some("#111111")
+        );
+        assert!(load_sync_state(&state_path).synced.contains("christmas"));
+    }
+
+    #[test]
+    fn defers_bundled_theme_sync_until_invalid_file_is_fixed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("themes.toml");
+        let state_path = dir.path().join("state").join("themes.toml");
+        fs::write(&path, "[broken").unwrap();
+
+        let invalid = Themes::load(Some(&path), Some(&state_path));
+        assert!(invalid.error.is_some());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "[broken");
+        assert!(!state_path.exists());
+
+        let fixed = "[custom.dark]\nbg_color = \"#121212\"\n";
+        fs::write(&path, fixed).unwrap();
+        let loaded = Themes::load(Some(&path), Some(&state_path));
+        assert!(loaded.error.is_none());
+        assert!(loaded.entries.contains_key("christmas"));
+        assert!(load_sync_state(&state_path).synced.contains("christmas"));
+    }
+
+    #[test]
+    fn handles_empty_crlf_and_incremental_future_additions() {
+        let dir = tempfile::tempdir().unwrap();
+        let empty_path = dir.path().join("empty.toml");
+        let empty_state = dir.path().join("empty-state.toml");
+        fs::write(&empty_path, "").unwrap();
+        let loaded = Themes::load(Some(&empty_path), Some(&empty_state));
+        assert!(loaded.error.is_none());
+        assert!(
+            fs::read_to_string(&empty_path)
+                .unwrap()
+                .starts_with("[christmas.light]\n")
+        );
+
+        let crlf_path = dir.path().join("crlf.toml");
+        let crlf_state = dir.path().join("crlf-state.toml");
+        let crlf_existing = "[custom.dark]\r\nbg_color = \"#121212\"";
+        fs::write(&crlf_path, crlf_existing).unwrap();
+        let loaded = Themes::load(Some(&crlf_path), Some(&crlf_state));
+        assert!(loaded.error.is_none());
+        let crlf_updated = fs::read_to_string(&crlf_path).unwrap();
+        assert!(
+            crlf_updated.starts_with(
+                "[custom.dark]\r\nbg_color = \"#121212\"\r\n\r\n[christmas.light]\r\n"
+            )
+        );
+        assert!(Themes::parse(&crlf_updated).is_ok());
+
+        fs::write(&crlf_path, "[custom.dark]\nbg_color = \"#121212\"\n").unwrap();
+        let current = fs::read_to_string(&crlf_path).unwrap();
+        let parsed = Themes::parse(&current).unwrap();
+        let next = sync_bundled_themes(
+            &crlf_path,
+            &crlf_state,
+            &current,
+            parsed,
+            &["christmas", "nord"],
+        );
+        assert!(next.contains_key("custom"));
+        assert!(next.contains_key("nord"));
+        assert!(!next.contains_key("christmas"));
+        let state = load_sync_state(&crlf_state);
+        assert!(state.synced.contains("christmas"));
+        assert!(state.synced.contains("nord"));
     }
 }

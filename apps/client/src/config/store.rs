@@ -273,7 +273,7 @@ fn merge_changes(
     Ok(())
 }
 
-fn write_temporary(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
+pub(super) fn write_temporary(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     let parent = path
         .parent()
         .with_context(|| t!("config.error.invalid_path"))?;
@@ -306,12 +306,13 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("custom");
+        let state = root.path().join("state").join("themes.toml");
         let config = directory.join("settings.toml");
         let themes_file = directory.join("themes.toml");
         let keys = directory.join("keybindings.toml");
         let load = || {
             let store = ConfigStore::from_path(config.clone());
-            let themes = Themes::load(store.themes_path().as_deref());
+            let themes = Themes::load(store.themes_path().as_deref(), Some(&state));
             let bindings = Bindings::load(
                 store.keybindings_path().as_deref(),
                 gpui::OperatingSystem::Mac,

@@ -169,7 +169,7 @@ mod tests {
         let themes_path = dir.path().join("themes.toml");
         let mut store = ConfigStore::from_path(path.clone());
         let mut bindings = Bindings::load(Some(&keys), OperatingSystem::Mac);
-        let mut themes = Themes::load(Some(&themes_path));
+        let mut themes = Themes::load(Some(&themes_path), None);
         let read = || Snapshot::read(&path, OperatingSystem::Mac);
         let back = |bindings: &Bindings| {
             bindings.lookup(&Keystroke::parse("alt-b").unwrap(), &[Scope::Main])

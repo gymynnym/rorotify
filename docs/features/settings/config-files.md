@@ -15,6 +15,7 @@ Rorotify stores user configuration as TOML files under `~/.config/rorotify/` and
 | `~/.local/state/rorotify/credentials.toml` | Refreshed `spotify.session` tokens | Managed by app |
 | `~/.local/state/rorotify/queue.toml` | Persisted [playback queue](../playback/queue.md) | Managed by app |
 | `~/.local/state/rorotify/update.toml` | [Automatic update](updates.md) check cache | Managed by app |
+| `~/.local/state/rorotify/themes.toml` | Applied bundled theme addition history | Managed by app |
 | `~/.cache/rorotify/artwork/` | Disk [artwork cache](#artwork-cache) | Managed by app |
 
 On startup, Rorotify creates only the missing files among `config.toml`, `themes.toml`, `keybindings.toml`, and `credentials.toml` in `~/.config/rorotify/` using the [default configuration examples](../../../apps/client/config/). State files under `~/.local/state/rorotify/` and any required parent directories are created automatically.
@@ -91,6 +92,8 @@ dark = "catppuccin-mocha"
 ```
 
 Omitted properties follow the GPUI Kit defaults (`radius = 6`, `radius_lg = 8`, `shadow = true`). If `radius` is set without `radius_lg`, `radius_lg` derives automatically (`0` when `radius = 0`, otherwise `radius + 2`). Modifying colors, radii, or shadows in the active theme reflects immediately across both GPUI Kit components and app surfaces.
+
+When a newer version adds bundled themes such as `christmas`, startup appends each newly added theme once to an existing valid `themes.toml` if that theme name is not already defined, preserving existing comments and custom themes. Applied additions are recorded in `~/.local/state/rorotify/themes.toml`, so themes you remove later are not re-added on subsequent launches. If `themes.toml` is invalid at startup, the file is left unchanged and pending additions are applied after you fix it and restart.
 
 ## Artwork Cache
 

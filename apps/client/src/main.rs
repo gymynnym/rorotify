@@ -38,7 +38,10 @@ fn main() {
         gpui_kit::init(cx);
         let config = config::ConfigStore::load();
         let _ = integration::credentials::Credentials::ensure_default_config();
-        let themes = config::themes::Themes::load(config.themes_path().as_deref());
+        let themes = config::themes::Themes::load(
+            config.themes_path().as_deref(),
+            config::themes::Themes::default_state_path().as_deref(),
+        );
         appearance::apply(&config.value, &themes, None, cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

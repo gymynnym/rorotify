@@ -15,6 +15,7 @@ Rorotify는 사용자 설정을 `~/.config/rorotify/` 아래 TOML 파일로, 실
 | `~/.local/state/rorotify/credentials.toml` | 갱신되는 `spotify.session` 토큰 | 앱 관리 |
 | `~/.local/state/rorotify/queue.toml` | 저장된 [재생 대기열](../playback/queue.ko-KR.md) | 앱 관리 |
 | `~/.local/state/rorotify/update.toml` | [자동 업데이트](updates.ko-KR.md) 확인 캐시 | 앱 관리 |
+| `~/.local/state/rorotify/themes.toml` | 기본 테마 추가 반영 이력 | 앱 관리 |
 | `~/.cache/rorotify/artwork/` | 디스크 [앨범 아트 캐시](#앨범-아트-캐시) | 앱 관리 |
 
 앱을 시작하면 [기본 설정 예시](../../../apps/client/config/)를 기준으로 `~/.config/rorotify/`의 `config.toml`, `themes.toml`, `keybindings.toml`, `credentials.toml` 중 없는 파일만 생성한다. `~/.local/state/rorotify/` 아래 상태 파일과 필요한 상위 디렉터리는 자동으로 생성한다.
@@ -91,6 +92,8 @@ dark = "catppuccin-mocha"
 ```
 
 생략한 항목은 GPUI Kit 기본값(`radius = 6`, `radius_lg = 8`, `shadow = true`)을 따른다. `radius`만 지정하고 `radius_lg`를 생략하면 `radius`가 `0`일 때 `0`, 그 외에는 `radius + 2`로 자동 파생한다. 사용 중인 테마의 색상, 반경, 그림자 값을 수정하면 GPUI Kit 컴포넌트와 앱 화면 전체에 즉시 반영한다.
+
+새 버전에 `christmas` 같은 기본 테마가 추가되면 앱을 시작할 때 유효한 기존 `themes.toml`에 해당 이름의 테마가 없는 경우 기존 주석과 사용자 테마를 보존하며 최초 1회만 자동으로 추가한다. 반영 이력은 `~/.local/state/rorotify/themes.toml`에 기록하므로 사용자가 나중에 삭제한 테마는 다음 실행 시 다시 추가하지 않는다. 시작 시 `themes.toml`에 오류가 있으면 파일을 변경하지 않으며, 오류를 수정한 뒤 다시 실행하면 미반영 테마를 추가한다.
 
 ## 앨범 아트 캐시
 

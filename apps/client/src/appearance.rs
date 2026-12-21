@@ -213,7 +213,7 @@ mod tests {
     fn slider_thumb_radius_and_shadow_default_and_override_from_themes() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("themes.toml");
-        let themes = Themes::load(Some(&path));
+        let themes = Themes::load(Some(&path), None);
         let base = ThemeConfig::default();
 
         let default_dark = resolve_theme_config(&base, "", ThemeMode::Dark, &themes);
@@ -236,7 +236,7 @@ mod tests {
             "[custom.dark]\nradius = 0\nshadow = false\nslider_thumb_color = \"#fff2d6\"\n",
         )
         .unwrap();
-        let custom_themes = Themes::load(Some(&path));
+        let custom_themes = Themes::load(Some(&path), None);
         let custom = resolve_theme_config(&base, "custom", ThemeMode::Dark, &custom_themes);
         assert_eq!(custom.colors.slider_thumb.as_deref(), Some("#fff2d6"));
         assert_eq!(custom.radius, Some(0));
