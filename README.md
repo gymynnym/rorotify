@@ -38,6 +38,7 @@ The [Go Gam server](docs/features/gam/connection.md) coordinates WebRTC P2P conn
 brew tap gymynnym/tap
 brew trust --cask gymynnym/tap/rorotify
 brew install --cask gymynnym/tap/rorotify
+xattr -dr com.apple.quarantine /Applications/rorotify.app
 # scoop
 scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
 scoop install gymynnym/rorotify

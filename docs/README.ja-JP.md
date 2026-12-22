@@ -38,6 +38,7 @@ Rorotify（`R(ust) + (G)o`）は **Rust と GPUI** で実装した Spotify 用�
 brew tap gymynnym/tap
 brew trust --cask gymynnym/tap/rorotify
 brew install --cask gymynnym/tap/rorotify
+xattr -dr com.apple.quarantine /Applications/rorotify.app
 # scoop
 scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
 scoop install gymynnym/rorotify

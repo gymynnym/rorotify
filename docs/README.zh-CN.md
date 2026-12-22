@@ -38,6 +38,7 @@ Rorotify（`R(ust) + (G)o`）是一款使用 **Rust 和 GPUI** 实现的原生 S
 brew tap gymynnym/tap
 brew trust --cask gymynnym/tap/rorotify
 brew install --cask gymynnym/tap/rorotify
+xattr -dr com.apple.quarantine /Applications/rorotify.app
 # scoop
 scoop bucket add gymynnym https://github.com/gymynnym/scoop-bucket
 scoop install gymynnym/rorotify
