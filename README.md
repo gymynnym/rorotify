@@ -1,6 +1,6 @@
 # Rorotify
 
-https://github.com/user-attachments/assets/9830538e-b3a3-4bcd-a3b1-1bcd65061a6b
+https://github.com/user-attachments/assets/553f6866-c19c-47c6-9c65-f919123a1dfb
 
 [🇺🇸 English](README.md) / [🇨🇳 &#x7B80;&#x4F53;&#x4E2D;&#x6587;](docs/README.zh-CN.md) / [🇯🇵 &#x65E5;&#x672C;&#x8A9E;](docs/README.ja-JP.md) / [🇰🇷 &#xD55C;&#xAD6D;&#xC5B4;](docs/README.ko-KR.md)
 
