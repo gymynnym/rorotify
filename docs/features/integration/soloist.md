@@ -7,7 +7,8 @@
 Check the installation status under **Settings → Playback → Spotify Soloist**. Opening the tab determines Soloist's installation status solely from local files. Rorotify does not bundle Soloist and only sends a direct request from your device to Spotify's official HTTPS distribution server when you click **Install** or **Update**. Saving settings is not required.
 
 - In-app installation is supported on macOS Apple Silicon, Windows x86_64, and Linux x86_64/ARM64/ARMv7. On other platforms, the app points you to the [official downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
-- Download requests do not follow redirects. Only the target executable is extracted from the archive into a temporary file and atomically replaced in the same directory. If the download or archive verification fails, the existing file is preserved.
+- Download requests do not follow redirects. Only the target executable is extracted into a temporary file in the same directory. If the download or archive verification fails, the existing file is preserved.
+- The installer first attempts an atomic replacement. On Windows it retries access and sharing errors. If access is still denied, it renames the old executable to `.rorotify-soloist.exe.old` and installs the new one. It attempts to restore the backup on failure and to remove it after each successful update.
 - You can update after stopping any local queue playback session and leaving Gam. An idle app-owned process is terminated right before replacement. If an API key is configured, the app reconnects after replacement.
 - If file preparation or executable replacement fails, the error message identifies the failed step and includes the operating system error code when available.
 - When a build expires, update it from the Playback tab. The app does not check for or download updates periodically.

@@ -126,10 +126,53 @@ pub struct PreparedInstall {
 
 impl PreparedInstall {
     pub fn persist(self) -> Result<()> {
-        self.file.persist(self.target).map_err(|failure| {
-            install_error(failure.error, t!("integration.soloist.replace_failed"))
-        })
+        self.replace()
+            .map_err(|error| install_error(error, t!("integration.soloist.replace_failed")))
     }
+
+    #[cfg(not(windows))]
+    fn replace(self) -> io::Result<()> {
+        self.file
+            .persist(self.target)
+            .map_err(|failure| failure.error)
+    }
+
+    #[cfg(windows)]
+    fn replace(self) -> io::Result<()> {
+        const ACCESS_DENIED: i32 = 5;
+        const SHARING_VIOLATION: i32 = 32;
+
+        let Self { mut file, target } = self;
+        let backup = target.with_file_name(".rorotify-soloist.exe.old");
+        let mut delays = [25, 50, 100, 200, 400, 800].into_iter();
+        while let Err(failure) = file.persist(&target) {
+            let code = failure.error.raw_os_error();
+            if !matches!(code, Some(ACCESS_DENIED | SHARING_VIOLATION)) {
+                return Err(failure.error);
+            }
+            file = failure.path;
+            if let Some(delay) = delays.next() {
+                std::thread::sleep(Duration::from_millis(delay));
+            } else if code == Some(ACCESS_DENIED) && target.is_file() {
+                replace_running_binary(file, &target, &backup)?;
+                break;
+            } else {
+                return Err(failure.error);
+            }
+        }
+        let _ = fs::remove_file(backup);
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn replace_running_binary(file: TempPath, target: &Path, backup: &Path) -> io::Result<()> {
+    fs::rename(target, backup)?;
+    if let Err(failure) = file.persist_noclobber(target) {
+        fs::rename(backup, target)?;
+        return Err(failure.error);
+    }
+    Ok(())
 }
 
 fn install_error(error: io::Error, message: std::borrow::Cow<'static, str>) -> anyhow::Error {

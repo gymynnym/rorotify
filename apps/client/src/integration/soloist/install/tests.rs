@@ -128,6 +128,73 @@ fn zip_install_requires_a_regular_executable_inside_the_archive() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn retries_until_windows_releases_the_executable() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let asset = release_asset("windows", "x86_64").unwrap();
+    let staged = stage(zip_file(asset.binary_name, false), asset, dir.path()).unwrap();
+    let target = staged.target.clone();
+    fs::write(&target, b"previous").unwrap();
+    let lock = fs::File::options()
+        .read(true)
+        .share_mode(0)
+        .open(&target)
+        .unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        drop(lock);
+    });
+    let result = staged.persist();
+    release.join().unwrap();
+    result.unwrap();
+    assert_eq!(fs::read(target).unwrap(), b"MZ-binary");
+}
+
+#[cfg(windows)]
+#[test]
+fn updates_a_running_windows_executable() {
+    use std::process::{Command, Stdio};
+
+    let dir = tempfile::tempdir().unwrap();
+    let asset = release_asset("windows", "x86_64").unwrap();
+    let staged = stage(zip_file(asset.binary_name, false), asset, dir.path()).unwrap();
+    let target = staged.target.clone();
+    fs::copy(std::env::var_os("ComSpec").unwrap(), &target).unwrap();
+    let mut child = Command::new(&target)
+        .args(["/D", "/Q"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let result = staged.persist();
+    child.wait().unwrap();
+    result.unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"MZ-binary");
+
+    stage(zip_file(asset.binary_name, false), asset, dir.path())
+        .unwrap()
+        .persist()
+        .unwrap();
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[cfg(windows)]
+#[test]
+fn restores_windows_binary_when_backup_replacement_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("soloist.exe");
+    fs::write(&target, b"previous").unwrap();
+    let file = NamedTempFile::new_in(dir.path()).unwrap().into_temp_path();
+    fs::remove_file(&file).unwrap();
+    let backup = dir.path().join("backup");
+    assert!(replace_running_binary(file, &target, &backup).is_err());
+    assert_eq!(fs::read(target).unwrap(), b"previous");
+    assert!(!backup.exists());
+}
+
 #[test]
 fn failed_replacement_reports_the_os_code_and_preserves_the_installed_binary() {
     let dir = tempfile::tempdir().unwrap();
