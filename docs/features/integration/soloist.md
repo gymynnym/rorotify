@@ -59,7 +59,7 @@ Soloist is launched using `soloist.api_key` from `~/.config/rorotify/credentials
 - The local WebSocket connects over a loopback address using an OS-assigned port.
 - Initial pairing and state queries use Spotify Connect mode.
 - During local queue playback, Soloist plays only the selected track with `--single-track`. The full queue is not sent to Soloist.
-- When a single-track playback process exits normally, Rorotify selects the next item. Errors and premature exits are handled separately.
+- Rorotify selects the next item when the process exits successfully near the end of the track. After Soloist acknowledges a pause, Rorotify checks the process log for a playback progress timeout on exit. A matching diagnostic enables [resume after a timeout](../playback/play-pause.md).
 - Pause, resume, and seek commands wait for acknowledgements and preserve playback events to update the UI.
 - When the last window closes or the app exits normally, playback tasks stop and the app waits for any Soloist process it spawned to terminate. Externally launched Soloist instances keep running. If connected to an external process, the app does not start local queue playback and notifies the user.
 

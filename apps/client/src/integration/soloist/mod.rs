@@ -23,6 +23,7 @@ pub(super) use state::update_local_state;
 pub struct Soloist {
     socket: WebSocket<TcpStream>,
     child: Option<ManagedChild>,
+    log_path: Option<PathBuf>,
     deferred: VecDeque<Value>,
     single_track: bool,
     pub paired: bool,
@@ -38,6 +39,63 @@ impl Soloist {
         let mut local = Self::launch(key, Some(uri), quality, volume)?;
         local.wait_authenticated()?;
         Ok(local)
+    }
+
+    pub fn resume_track(
+        key: &str,
+        uri: &str,
+        quality: AudioQuality,
+        volume: u8,
+        position_ms: u64,
+    ) -> Result<Self> {
+        if position_ms == 0 {
+            return Self::start_track(key, uri, quality, volume);
+        }
+        let mut local = Self::start_track(key, uri, quality, 0)?;
+        local.restore_position(position_ms, volume)?;
+        Ok(local)
+    }
+
+    fn restore_position(&mut self, position_ms: u64, volume: u8) -> Result<()> {
+        self.command(&PlaybackCommand::Refresh)?;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if Instant::now() >= deadline {
+                bail!("{}", t!("integration.soloist.ack_timeout"));
+            }
+            let Some(event) = self.read_socket()? else {
+                continue;
+            };
+            match event["type"].as_str() {
+                Some("error") => bail!("{}", t!("integration.soloist.rejected")),
+                Some("playback_state" | "playback_changed") if event["status"] == "playing" => {
+                    break;
+                }
+                _ => self.deferred.push_back(event),
+            }
+        }
+        self.command(&PlaybackCommand::Seek(position_ms))?;
+        self.deferred.retain(|event| {
+            !matches!(
+                event["type"].as_str(),
+                Some(
+                    "playback_state"
+                        | "track_changed"
+                        | "position_sync"
+                        | "playback_changed"
+                        | "volume_changed"
+                )
+            )
+        });
+        self.command(&PlaybackCommand::Volume(volume))?;
+        self.command(&PlaybackCommand::Refresh)
+    }
+
+    pub fn playback_timed_out(&self) -> bool {
+        self.log_path
+            .as_ref()
+            .and_then(|path| fs::read(path).ok())
+            .is_some_and(|bytes| playback_timeout_reported(&String::from_utf8_lossy(&bytes)))
     }
 
     pub fn owned(&self) -> bool {
@@ -98,6 +156,7 @@ impl Soloist {
             return Ok(Self {
                 socket,
                 child: None,
+                log_path: None,
                 deferred: VecDeque::new(),
                 single_track: false,
                 paired: false,
@@ -110,15 +169,15 @@ impl Soloist {
             .with_context(|| t!("integration.soloist.audio_quality_failed"))?;
         let _ = fs::remove_file(state.join("ws.port"));
         let log_path = state.join("soloist.log");
-        let (stdout, stderr) = match open_log_file(&log_path) {
+        let (stdout, stderr, logging) = match open_log_file(&log_path) {
             Ok(file) => {
                 let out = file
                     .try_clone()
                     .map(Stdio::from)
                     .unwrap_or_else(|_| Stdio::null());
-                (out, Stdio::from(file))
+                (out, Stdio::from(file), true)
             }
-            Err(_) => (Stdio::null(), Stdio::null()),
+            Err(_) => (Stdio::null(), Stdio::null(), false),
         };
         let binary = resolve_binary(
             root,
@@ -152,6 +211,7 @@ impl Soloist {
                 return Ok(Self {
                     socket,
                     child: Some(child),
+                    log_path: logging.then_some(log_path),
                     deferred: VecDeque::new(),
                     single_track: track.is_some(),
                     paired: false,
@@ -328,6 +388,11 @@ fn exit_detail(
     }
 }
 
+fn playback_timeout_reported(log: &str) -> bool {
+    failure_message(log, "")
+        .is_some_and(|message| message.starts_with("single-track: playback made no progress for "))
+}
+
 fn failure_message(log: &str, secret_key: &str) -> Option<String> {
     let message = log
         .lines()
@@ -422,6 +487,84 @@ fn resolve_binary(root: &std::path::Path, override_path: Option<PathBuf>) -> Pat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_final_diagnostic_identifies_a_playback_timeout() {
+        let timeout = "single-track: playback made no progress for 60 seconds";
+        let log = format!("{timeout}\nshutting down\napi: websocket server stopped\n");
+        assert!(playback_timeout_reported(&log));
+        assert!(!playback_timeout_reported(&format!(
+            "{log}device disconnected"
+        )));
+        assert!(!playback_timeout_reported("shutting down"));
+    }
+
+    #[test]
+    fn resume_seeks_after_playback_starts_before_restoring_volume() {
+        use std::net::TcpListener;
+        use tungstenite::protocol::Role;
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        for socket in [&client, &server] {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+        }
+        let peer = std::thread::spawn(move || {
+            let mut socket = WebSocket::from_raw_socket(server, Role::Server, None);
+            let receive = |socket: &mut WebSocket<TcpStream>| -> Value {
+                serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap()
+            };
+            let send = |socket: &mut WebSocket<TcpStream>, value: Value| {
+                socket
+                    .send(Message::Text(value.to_string().into()))
+                    .unwrap();
+            };
+            assert_eq!(receive(&mut socket)["command"], "get_state");
+            send(
+                &mut socket,
+                json!({"type":"playback_state","status":"buffering"}),
+            );
+            send(
+                &mut socket,
+                json!({"type":"playback_changed","status":"playing"}),
+            );
+            let seek = receive(&mut socket);
+            assert_eq!(seek["command"], "seek");
+            assert_eq!(seek["position_ms"], 12_345);
+            send(
+                &mut socket,
+                json!({"type":"position_sync","position":{"position_ms":0}}),
+            );
+            send(
+                &mut socket,
+                json!({"type":"command_result","command":"seek"}),
+            );
+            let volume = receive(&mut socket);
+            assert_eq!(volume["command"], "set_volume");
+            assert_eq!(volume["volume"], 65);
+            send(
+                &mut socket,
+                json!({"type":"command_result","command":"set_volume"}),
+            );
+            assert_eq!(receive(&mut socket)["command"], "get_state");
+        });
+        let mut local = Soloist {
+            socket: WebSocket::from_raw_socket(client, Role::Client, None),
+            child: None,
+            log_path: None,
+            deferred: VecDeque::from([json!({"type":"auth_state","logged_in":true})]),
+            single_track: true,
+            paired: true,
+            active: false,
+        };
+        local.restore_position(12_345, 65).unwrap();
+        peer.join().unwrap();
+        assert_eq!(local.deferred.len(), 1);
+        assert_eq!(local.deferred[0]["type"], "auth_state");
+    }
 
     #[test]
     fn missing_single_track_credentials_explain_how_to_pair() {

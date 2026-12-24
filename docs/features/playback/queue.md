@@ -27,6 +27,6 @@ Saves write to a temporary file first and replace the target atomically. On rela
 
 ## Playback Execution
 
-Actual local playback uses [Soloist single-track mode](../integration/soloist.md#launch-and-shutdown). When a track ends naturally, Rorotify selects the next entry and starts a new playback session; early termination or playback failure displays an error without advancing to the next entry. Because tracks transition across playback starts, gapless playback is not guaranteed. [Soloist Single-Track Mode](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
+Actual local playback uses [Soloist single-track mode](../integration/soloist.md#launch-and-shutdown). When a track ends naturally, Rorotify selects the next entry and starts a new playback session. Unexpected exits and playback failures display an error without advancing the queue. A [timeout while paused](play-pause.md) preserves the session. Because tracks transition across playback starts, gapless playback is not guaranteed. [Soloist Single-Track Mode](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
 
 The local queue plays on this computer by default, and even during playback you can select another Spotify Connect device from the status bar or the `Playback` tab in Settings to hand over the current track (and upcoming queue, depending on settings) and playback position. See [Device Selection](device-selection.md) for transfer details.

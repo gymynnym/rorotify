@@ -13,10 +13,18 @@ use rust_i18n::t;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrackExit {
+    Success,
+    Timeout,
+    Failure,
+}
+
 struct TrackSession {
     instance: u64,
     track: Track,
     last: Option<PlaybackState>,
+    paused: bool,
 }
 
 impl TrackSession {
@@ -300,6 +308,9 @@ impl PlaybackRuntime<'_> {
                     | PlaybackCommand::Volume(_)
             )
         {
+            if self.session.as_ref().is_some_and(|session| session.paused) {
+                return self.command_while_suspended(&request.command);
+            }
             bail!("{}", t!("integration.runtime.no_local_track"));
         } else {
             self.api.command(&request.command)?;
@@ -311,6 +322,10 @@ impl PlaybackRuntime<'_> {
             self.state.position_ms = self.state.position();
             self.state.observed_at = Instant::now();
             self.state.playing = matches!(request.command, PlaybackCommand::Play);
+            if let Some(session) = &mut self.session {
+                session.paused = !self.state.playing;
+                session.observe(&self.state);
+            }
         }
         if let PlaybackCommand::Volume(volume) = request.command {
             let clamped = volume.min(100);

@@ -1,4 +1,4 @@
-use super::{InitialVolume, PlaybackRuntime, TrackSession};
+use super::{InitialVolume, PlaybackRuntime, TrackExit, TrackSession};
 use crate::integration::{
     playback::{PlaybackCommand, PlaybackEvent},
     soloist::{Soloist, update_local_state},
@@ -88,6 +88,7 @@ impl PlaybackRuntime<'_> {
             instance: session_id,
             track: track.clone(),
             last: None,
+            paused: false,
         });
         self.state = PlaybackState {
             track: Some(track.clone()),
@@ -97,6 +98,53 @@ impl PlaybackRuntime<'_> {
         };
         self.emit(PlaybackEvent::State(self.state.clone()));
 
+        Ok(())
+    }
+
+    pub(super) fn command_while_suspended(&mut self, command: &PlaybackCommand) -> Result<()> {
+        match command {
+            PlaybackCommand::Play => {
+                let key = self
+                    .api
+                    .credentials
+                    .soloist_key
+                    .as_deref()
+                    .with_context(|| t!("integration.runtime.api_key_required"))?;
+                let volume = self.local_volume();
+                let quality = self.audio_quality();
+                let session = self
+                    .session
+                    .as_mut()
+                    .with_context(|| t!("integration.runtime.no_local_track"))?;
+                self.local = Some(Soloist::resume_track(
+                    key,
+                    &session.track.uri,
+                    quality,
+                    volume,
+                    self.state.position_ms,
+                )?);
+                session.paused = false;
+                self.initial_volume = Some(InitialVolume::Pending(volume));
+                self.state.playing = true;
+                self.state.observed_at = Instant::now();
+                session.observe(&self.state);
+                self.emit_soloist(true);
+            }
+            PlaybackCommand::Seek(position) => {
+                self.state.position_ms = self
+                    .state
+                    .track
+                    .as_ref()
+                    .map_or(*position, |track| (*position).min(track.duration_ms));
+            }
+            PlaybackCommand::Volume(volume) => {
+                self.set_local_volume(*volume);
+                self.state.volume = Some(self.local_volume());
+            }
+            PlaybackCommand::Pause => return Ok(()),
+            _ => anyhow::bail!("{}", t!("integration.runtime.no_local_track")),
+        }
+        self.emit(PlaybackEvent::State(self.state.clone()));
         Ok(())
     }
 
@@ -200,33 +248,47 @@ impl PlaybackRuntime<'_> {
             Err(error) => {
                 self.initial_volume = None;
                 if let Some(session) = self.session.take() {
-                    let success = self
-                        .local
-                        .as_mut()
-                        .and_then(|local| local.wait_for_exit().ok().flatten())
-                        .is_some_and(|status| status.success());
-                    let completed = session.completed(success);
+                    let status = local.wait_for_exit().ok().flatten();
+                    let exit = match status {
+                        Some(_) if session.paused && local.playback_timed_out() => {
+                            TrackExit::Timeout
+                        }
+                        Some(status) if status.success() => TrackExit::Success,
+                        _ => TrackExit::Failure,
+                    };
                     self.local.take();
-                    self.state = session.last.unwrap_or_else(|| PlaybackState {
-                        track: Some(session.track),
-                        ..Default::default()
-                    });
-                    self.state.position_ms = self.state.position();
-                    self.state.observed_at = Instant::now();
-                    self.state.playing = false;
-                    self.state.volume = Some(self.local_volume());
-                    self.state.device = Some(local_device(false, false));
-                    self.emit(PlaybackEvent::State(self.state.clone()));
-                    self.emit(PlaybackEvent::TrackEnded {
-                        instance: session.instance,
-                        completed,
-                    });
+                    self.finish_track(session, exit);
                 } else {
                     self.local.take();
                     self.emit(PlaybackEvent::Status(error.to_string()));
                 }
                 self.emit_soloist(false);
             }
+        }
+    }
+
+    pub(super) fn finish_track(&mut self, mut session: TrackSession, exit: TrackExit) {
+        let suspended = session.paused
+            && exit == TrackExit::Timeout
+            && session.last.as_ref().is_some_and(|state| !state.playing);
+        let completed = session.completed(exit == TrackExit::Success);
+        self.state = session.last.take().unwrap_or_else(|| PlaybackState {
+            track: Some(session.track.clone()),
+            ..Default::default()
+        });
+        self.state.position_ms = self.state.position();
+        self.state.observed_at = Instant::now();
+        self.state.playing = false;
+        self.state.volume = Some(self.local_volume());
+        self.state.device = Some(local_device(suspended, false));
+        self.emit(PlaybackEvent::State(self.state.clone()));
+        if suspended {
+            self.session = Some(session);
+        } else {
+            self.emit(PlaybackEvent::TrackEnded {
+                instance: session.instance,
+                completed,
+            });
         }
     }
 

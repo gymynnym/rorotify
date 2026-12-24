@@ -12,6 +12,7 @@ fn early_exit_is_not_a_completed_track() {
     };
     let session = TrackSession {
         instance: 1,
+        paused: false,
         track: Track::default(),
         last: Some(state),
     };
@@ -31,6 +32,7 @@ fn only_successful_end_near_track_boundary_advances_queue() {
     };
     let session = TrackSession {
         instance: 1,
+        paused: false,
         track: Track::default(),
         last: Some(state),
     };
@@ -67,6 +69,87 @@ fn test_runtime(events: &Sender<PlaybackEvent>) -> PlaybackRuntime<'_> {
         poll_at: Instant::now(),
         devices_at: Instant::now(),
         reconnect_at: Instant::now(),
+    }
+}
+
+fn track_session(paused: bool) -> TrackSession {
+    let track = Track {
+        uri: "spotify:track:test".into(),
+        duration_ms: 100_000,
+        ..Default::default()
+    };
+    TrackSession {
+        instance: 42,
+        paused,
+        track: track.clone(),
+        last: Some(PlaybackState {
+            track: Some(track),
+            position_ms: 12_345,
+            playing: !paused,
+            ..Default::default()
+        }),
+    }
+}
+
+#[test]
+fn paused_timeout_keeps_the_session_and_allows_local_edits_and_retry() {
+    let (events, receiver) = async_channel::unbounded();
+    let mut runtime = test_runtime(&events);
+    runtime.finish_track(track_session(true), TrackExit::Timeout);
+    assert!(
+        matches!(receiver.try_recv(), Ok(PlaybackEvent::State(state))
+        if !state.playing && state.position() == 12_345 && state.device.as_ref().unwrap().active)
+    );
+    assert!(receiver.is_empty());
+    assert_eq!(runtime.session.as_ref().unwrap().instance, 42);
+    assert_eq!(
+        runtime.state.track.as_ref().unwrap().uri,
+        "spotify:track:test"
+    );
+    for command in [
+        PlaybackCommand::Pause,
+        PlaybackCommand::Seek(32_100),
+        PlaybackCommand::Volume(64),
+    ] {
+        runtime
+            .command(&PlaybackRequest { id: 43, command })
+            .unwrap();
+    }
+    assert_eq!(runtime.state.position(), 32_100);
+    assert_eq!(runtime.local_volume(), 64);
+    assert!(runtime.local.is_none());
+    let resume = PlaybackRequest {
+        id: 44,
+        command: PlaybackCommand::Play,
+    };
+    assert!(runtime.command(&resume).is_err());
+    assert_eq!(runtime.session.as_ref().unwrap().instance, 42);
+    assert!(!runtime.state.playing);
+    assert_eq!(runtime.state.position(), 32_100);
+    runtime.stop_track();
+    assert!(runtime.session.is_none());
+    assert!(runtime.state.track.is_none());
+}
+
+#[test]
+fn playback_stalls_and_unrelated_paused_exits_still_interrupt_the_track() {
+    for (paused, exit) in [
+        (false, TrackExit::Timeout),
+        (true, TrackExit::Failure),
+        (false, TrackExit::Failure),
+    ] {
+        let (events, receiver) = async_channel::unbounded();
+        let mut runtime = test_runtime(&events);
+        runtime.finish_track(track_session(paused), exit);
+        assert!(runtime.session.is_none());
+        assert!(matches!(receiver.try_recv(), Ok(PlaybackEvent::State(_))));
+        assert!(matches!(
+            receiver.try_recv(),
+            Ok(PlaybackEvent::TrackEnded {
+                instance: 42,
+                completed: false
+            })
+        ));
     }
 }
 
@@ -143,6 +226,7 @@ fn soloist_updates_preserve_active_sessions_and_reenable_idle_reconnect() {
     runtime.api.credentials.soloist_key = Some("test-key".into());
     runtime.session = Some(TrackSession {
         instance: 1,
+        paused: false,
         track: Track::default(),
         last: None,
     });

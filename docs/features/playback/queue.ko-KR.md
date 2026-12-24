@@ -27,6 +27,6 @@ Rorotify가 대기열을 독립적으로 관리하며 Spotify와 Soloist의 기�
 
 ## 재생 실행
 
-실제 로컬 재생은 [Soloist 한 곡 재생 모드](../integration/soloist.ko-KR.md#실행과-종료)를 사용한다. 곡이 자연 종료되면 Rorotify가 다음 항목을 선택해 새 재생을 시작하며, 조기 종료나 재생 실패 시 다음 항목으로 넘어가지 않고 오류를 표시한다. 프로세스 전환이 있으므로 무간격 재생은 보장하지 않는다. [Soloist 한 곡 재생 모드](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
+실제 로컬 재생은 [Soloist 한 곡 재생 모드](../integration/soloist.ko-KR.md#실행과-종료)를 사용한다. 곡이 자연 종료되면 Rorotify가 다음 항목을 선택해 새 재생을 시작한다. 예기치 않은 종료나 재생 실패 시 다음 항목으로 넘어가지 않고 오류를 표시한다. [일시정지 중 시간 초과](play-pause.ko-KR.md)가 발생하면 재생 세션을 유지한다. 프로세스 전환이 있으므로 무간격 재생은 보장하지 않는다. [Soloist 한 곡 재생 모드](https://developer.spotify.com/documentation/soloist/features#single-track-mode)
 
 자체 대기열은 기본적으로 이 컴퓨터에서 재생하며, 재생 중에도 상태 바나 설정의 `재생` 탭에서 다른 Spotify Connect 기기를 바로 선택해 현재 곡(설정에 따라 예정 대기열 포함)과 재생 위치를 넘길 수 있다. 자세한 전환 동작은 [재생 기기 선택](device-selection.ko-KR.md)을 참고한다.
