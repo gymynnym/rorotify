@@ -126,11 +126,22 @@ pub struct PreparedInstall {
 
 impl PreparedInstall {
     pub fn persist(self) -> Result<()> {
-        self.file
-            .persist(self.target)
-            .with_context(|| t!("integration.soloist.install_failed"))?;
-        Ok(())
+        self.file.persist(self.target).map_err(|failure| {
+            install_error(failure.error, t!("integration.soloist.replace_failed"))
+        })
     }
+}
+
+fn install_error(error: io::Error, message: std::borrow::Cow<'static, str>) -> anyhow::Error {
+    let message = match error.raw_os_error() {
+        Some(code) => t!(
+            "integration.soloist.os_error",
+            message = message,
+            code = code
+        ),
+        None => message,
+    };
+    anyhow::Error::new(error).context(message)
 }
 
 pub fn prepare() -> Result<PreparedInstall> {
@@ -175,9 +186,9 @@ fn download_archive(asset: ReleaseAsset) -> Result<fs::File> {
 }
 
 fn stage(archive: impl Read + Seek, asset: ReleaseAsset, dir: &Path) -> Result<PreparedInstall> {
-    let install_error = || t!("integration.soloist.install_failed");
-    fs::create_dir_all(dir).with_context(install_error)?;
-    let mut output = NamedTempFile::new_in(dir).with_context(install_error)?;
+    let prepare_error = |error| install_error(error, t!("integration.soloist.prepare_failed"));
+    fs::create_dir_all(dir).map_err(prepare_error)?;
+    let mut output = NamedTempFile::new_in(dir).map_err(prepare_error)?;
     extract_executable(archive, asset, &mut output)
         .with_context(|| t!("integration.soloist.archive_invalid"))?;
     #[cfg(unix)]
@@ -186,9 +197,9 @@ fn stage(archive: impl Read + Seek, asset: ReleaseAsset, dir: &Path) -> Result<P
         output
             .as_file()
             .set_permissions(fs::Permissions::from_mode(0o700))
-            .with_context(install_error)?;
+            .map_err(prepare_error)?;
     }
-    output.as_file().sync_all().with_context(install_error)?;
+    output.as_file().sync_all().map_err(prepare_error)?;
     Ok(PreparedInstall {
         file: output.into_temp_path(),
         target: dir.join(asset.binary_name),

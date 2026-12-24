@@ -9,6 +9,7 @@ Check the installation status under **Settings → Playback → Spotify Soloist*
 - In-app installation is supported on macOS Apple Silicon, Windows x86_64, and Linux x86_64/ARM64/ARMv7. On other platforms, the app points you to the [official downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
 - Download requests do not follow redirects. Only the target executable is extracted from the archive into a temporary file and atomically replaced in the same directory. If the download or archive verification fails, the existing file is preserved.
 - You can update after stopping any local queue playback session and leaving Gam. An idle app-owned process is terminated right before replacement. If an API key is configured, the app reconnects after replacement.
+- If file preparation or executable replacement fails, the error message identifies the failed step and includes the operating system error code when available.
 - When a build expires, update it from the Playback tab. The app does not check for or download updates periodically.
 
 ## Pairing with Spotify and Reinstalling

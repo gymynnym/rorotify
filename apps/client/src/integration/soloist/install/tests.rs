@@ -129,6 +129,32 @@ fn zip_install_requires_a_regular_executable_inside_the_archive() {
 }
 
 #[test]
+fn failed_replacement_reports_the_os_code_and_preserves_the_installed_binary() {
+    let dir = tempfile::tempdir().unwrap();
+    let asset = release_asset("windows", "x86_64").unwrap();
+    let staged = stage(zip_file(asset.binary_name, false), asset, dir.path()).unwrap();
+    let target = staged.target.clone();
+    fs::write(&target, b"previous").unwrap();
+    fs::remove_file(&staged.file).unwrap();
+
+    let error = staged.persist().unwrap_err();
+    let code = error
+        .downcast_ref::<io::Error>()
+        .unwrap()
+        .raw_os_error()
+        .unwrap();
+    assert!(error.to_string().contains(&code.to_string()));
+    assert_eq!(fs::read(target).unwrap(), b"previous");
+}
+
+#[test]
+fn install_errors_without_an_os_code_keep_the_localized_message() {
+    let message = t!("integration.soloist.prepare_failed");
+    let error = install_error(io::Error::other("internal detail"), message.clone());
+    assert_eq!(error.to_string(), message);
+}
+
+#[test]
 fn oversized_and_empty_entries_are_rejected_before_copying() {
     let mut file = NamedTempFile::new().unwrap();
     for size in [0, MAX_BINARY_BYTES + 1] {
