@@ -205,6 +205,7 @@ impl Client {
 pub(super) fn collection_controls(
     library: &super::Library,
     collection: &Collection,
+    user_id: Option<&str>,
     enabled: bool,
     compact: bool,
     cx: &mut Context<Client>,
@@ -213,6 +214,9 @@ pub(super) fn collection_controls(
     let enqueue = collection.clone();
     let save_album_id = (collection.kind == CollectionKind::Album
         && super::saved::album_uri(&collection.id).is_some())
+    .then(|| collection.id.clone());
+    let follow_playlist_id = (collection.is_followable_by(user_id)
+        && super::saved::playlist_uri(&collection.id).is_some())
     .then(|| collection.id.clone());
     h_flex()
         .gap_2()
@@ -267,6 +271,31 @@ pub(super) fn collection_controls(
                 .disabled(busy)
                 .on_click(cx.listener(move |client, _, _, cx| {
                     client.toggle_album_saved(album_id.clone(), cx);
+                })),
+            )
+        })
+        .when_some(follow_playlist_id, |row, playlist_id| {
+            let followed = library.is_playlist_followed(&playlist_id);
+            let busy = library.is_playlist_busy(&playlist_id);
+            let label = if followed {
+                t!("library.unfollow_playlist")
+            } else {
+                t!("library.follow_playlist")
+            }
+            .into_owned();
+            row.child(
+                toggle_icon_button(
+                    "library-follow-playlist",
+                    followed,
+                    IconName::Bookmark,
+                    crate::assets::BOOKMARK_FILLED_PATH,
+                    IconName::BookmarkOff,
+                    label,
+                )
+                .target(Target::TogglePlaylist, cx)
+                .disabled(busy)
+                .on_click(cx.listener(move |client, _, _, cx| {
+                    client.toggle_playlist_followed(playlist_id.clone(), cx);
                 })),
             )
         })

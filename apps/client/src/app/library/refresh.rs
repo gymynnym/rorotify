@@ -247,6 +247,9 @@ impl Library {
         });
         let removed = before.saturating_sub(shelf.page.items.len());
         shelf.page.total = shelf.page.total.saturating_sub(removed);
+        let updated = shelf.page.clone();
+        self.navigation
+            .refresh_list(&crate::integration::catalog::Location::Albums, &updated);
         if self.navigation.location.source() == &crate::integration::catalog::Location::Albums {
             let before = self.page.items.len();
             self.page.items.retain(|item| {
@@ -259,6 +262,40 @@ impl Library {
             });
             let removed = before.saturating_sub(self.page.items.len());
             self.page.total = self.page.total.saturating_sub(removed);
+        }
+    }
+
+    pub(super) fn remove_followed_playlist(&mut self, playlist_id: &str) {
+        let shelf = &mut self.shelves[LibraryTab::Playlists.index()];
+        let before = shelf.page.items.len();
+        shelf.page.items.retain(|item| {
+            !matches!(
+                item,
+                Item::Collection(collection)
+                    if collection.kind == crate::integration::catalog::CollectionKind::Playlist
+                        && collection.id == playlist_id
+            )
+        });
+        let removed = before.saturating_sub(shelf.page.items.len());
+        shelf.page.total = shelf.page.total.saturating_sub(removed);
+        let updated = shelf.page.clone();
+        self.navigation
+            .refresh_list(&crate::integration::catalog::Location::Playlists, &updated);
+        if self.navigation.location.source() == &crate::integration::catalog::Location::Playlists {
+            let before = self.page.items.len();
+            self.page.items.retain(|item| {
+                !matches!(
+                    item,
+                    Item::Collection(collection)
+                        if collection.kind == crate::integration::catalog::CollectionKind::Playlist
+                            && collection.id == playlist_id
+                )
+            });
+            let removed = before.saturating_sub(self.page.items.len());
+            self.page.total = self.page.total.saturating_sub(removed);
+        }
+        if let Some(cache) = &mut self.playlist_edit.playlists_cache {
+            cache.retain(|collection| collection.id != playlist_id);
         }
     }
 
@@ -341,6 +378,7 @@ impl Client {
         if tab == LibraryTab::Albums {
             self.library.mark_saved_albums_from_shelf();
         } else {
+            self.library.mark_followed_playlists_from_shelf();
             self.library.sync_playlists_cache_from_shelf();
         }
         self.library.request_artwork(cx);

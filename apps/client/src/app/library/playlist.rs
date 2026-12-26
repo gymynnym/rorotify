@@ -1009,8 +1009,42 @@ mod tests {
         collab.collaborative = true;
         assert!(collab.is_editable_by(Some("user-2")));
 
-        let mut album = base;
+        let mut album = base.clone();
         album.kind = CollectionKind::Album;
         assert!(!album.is_editable_by(Some("user-1")));
+    }
+
+    #[test]
+    fn collection_followability_excludes_owned_albums_and_unknown_owners() {
+        let base = Collection {
+            id: "P".repeat(22),
+            kind: CollectionKind::Playlist,
+            title: "Mix".into(),
+            subtitle: "Owner".into(),
+            artwork_url: None,
+            total: Some(5),
+            owner_id: Some("user-1".into()),
+            collaborative: false,
+            snapshot_id: Some("snap".into()),
+        };
+        assert!(base.is_owned_by(Some("user-1")));
+        assert!(!base.is_followable_by(Some("user-1")));
+        assert!(base.is_followable_by(Some("user-2")));
+        assert!(!base.is_followable_by(None));
+        assert!(!base.is_followable_by(Some("")));
+
+        let mut collab = base.clone();
+        collab.collaborative = true;
+        assert!(collab.is_followable_by(Some("user-2")));
+        assert!(!collab.is_followable_by(Some("user-1")));
+
+        let mut no_owner = base.clone();
+        no_owner.owner_id = None;
+        assert!(!no_owner.is_followable_by(Some("user-2")));
+
+        let mut album = base;
+        album.kind = CollectionKind::Album;
+        assert!(!album.is_owned_by(Some("user-1")));
+        assert!(!album.is_followable_by(Some("user-2")));
     }
 }

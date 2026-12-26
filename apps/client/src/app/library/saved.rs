@@ -16,6 +16,11 @@ pub(in crate::app) fn album_uri(id: &str) -> Option<String> {
     is_valid_library_uri(&uri).then_some(uri)
 }
 
+pub(in crate::app) fn playlist_uri(id: &str) -> Option<String> {
+    let uri = format!("spotify:playlist:{id}");
+    is_valid_library_uri(&uri).then_some(uri)
+}
+
 #[derive(Default)]
 pub(super) struct SavedState {
     items: HashMap<String, bool>,
@@ -112,6 +117,10 @@ impl super::Library {
         album_uri(album_id).is_some_and(|uri| self.saved.is_saved(&uri))
     }
 
+    pub(in crate::app) fn is_playlist_followed(&self, playlist_id: &str) -> bool {
+        playlist_uri(playlist_id).is_some_and(|uri| self.saved.is_saved(&uri))
+    }
+
     pub(in crate::app) fn is_saved_busy(&self, uri: &str) -> bool {
         self.saved.is_busy(uri)
     }
@@ -120,12 +129,28 @@ impl super::Library {
         album_uri(album_id).is_some_and(|uri| self.saved.is_busy(&uri))
     }
 
+    pub(in crate::app) fn is_playlist_busy(&self, playlist_id: &str) -> bool {
+        playlist_uri(playlist_id).is_some_and(|uri| self.saved.is_busy(&uri))
+    }
+
     pub(super) fn mark_saved_albums_from_shelf(&mut self) {
         let items = &self.shelves[LibraryTab::Albums.index()].page.items;
         for item in items {
             if let Item::Collection(collection) = item
                 && collection.kind == CollectionKind::Album
                 && let Some(uri) = album_uri(&collection.id)
+            {
+                self.saved.mark_known(uri, true);
+            }
+        }
+    }
+
+    pub(super) fn mark_followed_playlists_from_shelf(&mut self) {
+        let items = &self.shelves[LibraryTab::Playlists.index()].page.items;
+        for item in items {
+            if let Item::Collection(collection) = item
+                && collection.kind == CollectionKind::Playlist
+                && let Some(uri) = playlist_uri(&collection.id)
             {
                 self.saved.mark_known(uri, true);
             }
@@ -156,8 +181,24 @@ impl super::Library {
                 }
                 return;
             }
+            Location::Playlists => {
+                for item in &self.page.items {
+                    if let Item::Collection(collection) = item
+                        && collection.kind == CollectionKind::Playlist
+                        && let Some(uri) = playlist_uri(&collection.id)
+                    {
+                        self.saved.mark_known(uri, true);
+                    }
+                }
+                return;
+            }
             Location::Detail(collection) if collection.kind == CollectionKind::Album => {
                 if let Some(uri) = album_uri(&collection.id) {
+                    to_check.push(uri);
+                }
+            }
+            Location::Detail(collection) if collection.kind == CollectionKind::Playlist => {
+                if let Some(uri) = playlist_uri(&collection.id) {
                     to_check.push(uri);
                 }
             }
@@ -206,6 +247,17 @@ impl Client {
         self.toggle_library_item(uri, cx);
     }
 
+    pub(in crate::app) fn toggle_playlist_followed(
+        &mut self,
+        playlist_id: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(uri) = playlist_uri(&playlist_id) else {
+            return;
+        };
+        self.toggle_library_item(uri, cx);
+    }
+
     fn toggle_library_item(&mut self, uri: String, cx: &mut Context<Self>) {
         let Some(next) = self.library.saved.begin_toggle(&uri) else {
             return;
@@ -247,6 +299,16 @@ impl Client {
                             } else {
                                 self.library.remove_saved_album(album_id);
                                 t!("library.removed_album")
+                            }
+                        } else if let Some(playlist_id) = uri.strip_prefix("spotify:playlist:") {
+                            self.library.shelf_connection.invalidate_cache();
+                            self.library.playlist_edit.playlists_cache = None;
+                            if saved {
+                                self.library.refresh_playlists_shelf();
+                                t!("library.followed_playlist")
+                            } else {
+                                self.library.remove_followed_playlist(playlist_id);
+                                t!("library.unfollowed_playlist")
                             }
                         } else {
                             if !saved
@@ -335,5 +397,16 @@ mod tests {
         );
         assert_eq!(album_uri(""), None);
         assert_eq!(album_uri("short"), None);
+    }
+
+    #[test]
+    fn playlist_uri_validates_spotify_playlist_ids() {
+        let id = "P".repeat(22);
+        assert_eq!(
+            playlist_uri(&id).as_deref(),
+            Some(format!("spotify:playlist:{id}").as_str())
+        );
+        assert_eq!(playlist_uri(""), None);
+        assert_eq!(playlist_uri("short"), None);
     }
 }

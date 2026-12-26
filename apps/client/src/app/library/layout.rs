@@ -29,14 +29,16 @@ pub(super) fn grid_dimensions(window: &Window, sidebar_width: f32) -> (f32, usiz
 }
 
 pub(crate) fn render(
-    library: &Library,
-    available: bool,
-    library_collapsed: bool,
-    queue_collapsed: bool,
+    client: &Client,
     window: &Window,
     sidebar_width: f32,
     cx: &mut Context<Client>,
 ) -> Div {
+    let library = &client.library;
+    let user_id = client.playback.user_id();
+    let available = client.playback.queue_available();
+    let library_collapsed = client.library_collapsed;
+    let queue_collapsed = client.queue_collapsed;
     library.song_menu.clear_anchor();
     let colors = cx.theme().clone();
     let (width, columns) = grid_dimensions(window, sidebar_width);
@@ -317,6 +319,7 @@ pub(crate) fn render(
                                 .child(super::actions::collection_controls(
                                     library,
                                     collection,
+                                    user_id,
                                     available && library.collection_action.is_none(),
                                     width < 340.,
                                     cx,

@@ -42,6 +42,7 @@ pub(crate) fn is_valid_library_uri(uri: &str) -> bool {
     let Some(id) = uri
         .strip_prefix("spotify:track:")
         .or_else(|| uri.strip_prefix("spotify:album:"))
+        .or_else(|| uri.strip_prefix("spotify:playlist:"))
     else {
         return false;
     };
@@ -97,16 +98,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn library_path_validates_and_encodes_track_and_album_uris() {
+    fn library_path_validates_and_encodes_track_album_and_playlist_uris() {
         let track = format!("spotify:track:{}", "A".repeat(22));
         let album = format!("spotify:album:{}", "B".repeat(22));
-        let path = library_path("me/library/contains", &[track.clone(), album.clone()]).unwrap();
+        let playlist = format!("spotify:playlist:{}", "C".repeat(22));
+        let path = library_path(
+            "me/library/contains",
+            &[track.clone(), album.clone(), playlist.clone()],
+        )
+        .unwrap();
         let url = Url::parse(&format!("https://api.spotify.com/v1/{path}")).unwrap();
         let pairs: std::collections::HashMap<_, _> = url.query_pairs().collect();
-        assert_eq!(pairs["uris"], format!("{track},{album}"));
+        assert_eq!(pairs["uris"], format!("{track},{album},{playlist}"));
 
         assert!(library_path("me/library", &[]).is_err());
         assert!(library_path("me/library", &["spotify:track:short".into()]).is_err());
+        assert!(library_path("me/library", &["spotify:playlist:short".into()]).is_err());
         assert!(
             library_path(
                 "me/library",

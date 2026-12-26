@@ -21,11 +21,24 @@ pub struct Collection {
 }
 
 impl Collection {
+    pub fn is_owned_by(&self, user_id: Option<&str>) -> bool {
+        self.kind == CollectionKind::Playlist
+            && !self.id.is_empty()
+            && user_id.is_some_and(|id| !id.is_empty() && self.owner_id.as_deref() == Some(id))
+    }
+
+    pub fn is_followable_by(&self, user_id: Option<&str>) -> bool {
+        self.kind == CollectionKind::Playlist
+            && !self.id.is_empty()
+            && user_id.is_some_and(|id| {
+                !id.is_empty() && self.owner_id.as_deref().is_some_and(|owner| owner != id)
+            })
+    }
+
     pub fn is_editable_by(&self, user_id: Option<&str>) -> bool {
         self.kind == CollectionKind::Playlist
             && !self.id.is_empty()
-            && (self.collaborative
-                || user_id.is_some_and(|id| !id.is_empty() && self.owner_id.as_deref() == Some(id)))
+            && (self.collaborative || self.is_owned_by(user_id))
     }
 }
 

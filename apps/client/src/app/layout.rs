@@ -262,15 +262,7 @@ impl Render for LibraryPanel {
                         widths.library,
                         cx,
                     ))
-                    .child(library::render(
-                        &client.library,
-                        client.playback.queue_available(),
-                        client.library_collapsed,
-                        client.queue_collapsed,
-                        window,
-                        widths.total(),
-                        cx,
-                    ))
+                    .child(library::render(client, window, widths.total(), cx))
             })
             .unwrap_or_else(|_| div())
     }

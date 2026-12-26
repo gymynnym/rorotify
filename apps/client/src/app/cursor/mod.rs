@@ -46,6 +46,7 @@ pub(super) enum Target {
     PlayAll,
     AppendAll,
     ToggleAlbum,
+    TogglePlaylist,
     CancelLoad,
     Retry,
     Item(usize),

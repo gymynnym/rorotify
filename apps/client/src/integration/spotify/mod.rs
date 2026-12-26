@@ -330,6 +330,14 @@ mod request_tests {
                 Method::DELETE,
                 "me/library?uris=spotify%3Atrack%3A7a3LWj5xSFhFRYmztS8wgK",
             ),
+            (
+                Method::PUT,
+                "me/library?uris=spotify%3Aplaylist%3A37i9dQZF1DXcBWIGoYBM5M",
+            ),
+            (
+                Method::DELETE,
+                "me/library?uris=spotify%3Aplaylist%3A37i9dQZF1DXcBWIGoYBM5M",
+            ),
             (Method::PUT, "me/player/pause"),
             (Method::POST, "me/player/next"),
         ] {
