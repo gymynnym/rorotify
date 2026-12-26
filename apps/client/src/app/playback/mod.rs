@@ -5,6 +5,7 @@ pub(super) mod devices;
 mod events;
 mod keyboard;
 mod layout;
+mod os_media;
 mod progress;
 mod queue;
 pub(super) mod regions;

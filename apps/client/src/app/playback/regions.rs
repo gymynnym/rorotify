@@ -109,6 +109,7 @@ impl Render for QueuePanel {
 }
 impl Client {
     pub(in crate::app) fn notify_playback(&self, cx: &mut Context<Self>) {
+        self.sync_os_media();
         self.player_region.update(cx, |_, cx| cx.notify());
     }
     pub(in crate::app) fn notify_queue_cursor(&self, cx: &mut Context<Self>) {
@@ -146,6 +147,7 @@ impl Client {
         });
         if changed {
             self.request_queue_artwork(cx);
+            self.sync_os_media();
         }
     }
 }

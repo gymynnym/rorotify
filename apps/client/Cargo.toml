@@ -36,9 +36,13 @@ flate2 = "1.1"
 tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tempfile = "3"
+souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

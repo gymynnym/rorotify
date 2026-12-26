@@ -11,3 +11,4 @@ Controls audio playback, device switching, volume, shuffle, repeat mode, and the
 - [Shuffle](shuffle.md)
 - [Repeat Mode](repeat-mode.md)
 - [Playback Queue](queue.md)
+- [OS Media Controls](os-media-controls.md)

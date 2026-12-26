@@ -80,6 +80,8 @@ pub struct Client {
     library_region: Entity<layout::LibraryPanel>,
     player_region: Entity<playback::regions::Player>,
     queue_region: Entity<playback::regions::QueuePanel>,
+    os_media: std::cell::RefCell<Option<crate::integration::os_media::OsMediaControls>>,
+    _os_media_events: Option<gpui::Task<()>>,
     effect: Option<Entity<effect::EffectHost>>,
 }
 
@@ -93,6 +95,8 @@ impl Client {
     ) -> Self {
         cx.on_app_quit(|client, _| {
             client.effect.take();
+            client.os_media.borrow_mut().take();
+            client._os_media_events.take();
             client.auth_login.take();
             client.gam.connection.take();
             client.flush_config();
@@ -223,8 +227,11 @@ impl Client {
             library_region,
             player_region,
             queue_region,
+            os_media: std::cell::RefCell::new(None),
+            _os_media_events: None,
             effect: None,
         };
+        client.init_os_media(window, cx);
         client.sync_effect(cx);
         client.init_updater(cx);
         client

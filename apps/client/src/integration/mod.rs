@@ -2,6 +2,7 @@ use rust_i18n::t;
 pub mod artwork;
 pub mod catalog;
 pub(crate) mod credentials;
+pub(crate) mod os_media;
 pub mod playback;
 pub(crate) mod soloist;
 mod spotify;

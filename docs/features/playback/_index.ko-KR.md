@@ -11,3 +11,4 @@
 - [셔플](shuffle.ko-KR.md)
 - [반복 모드](repeat-mode.ko-KR.md)
 - [재생 대기열](queue.ko-KR.md)
+- [OS 미디어 컨트롤 연동](os-media-controls.ko-KR.md)
