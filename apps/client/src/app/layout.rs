@@ -8,11 +8,15 @@ use super::{Client, Overlay, Quit, components, library, settings, update};
 
 impl Client {
     pub(super) fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.overlay == Overlay::PlaylistEditor && self.library.playlist_dialog_submitting() {
+            return;
+        }
         if self.overlay == Overlay::GamParticipants && self.gam.joining() {
             self.leave_gam(cx);
         } else {
             self.overlay = Overlay::None;
             self.settings = None;
+            self.library.clear_playlist_dialog();
             cx.notify();
         }
     }
@@ -23,6 +27,9 @@ impl Client {
         }
         if self.overlay == Overlay::GamProfile {
             return settings::profile_overlay(self, cx);
+        }
+        if self.overlay == Overlay::PlaylistEditor {
+            return self.playlist_dialog_overlay(cx);
         }
         if self.overlay == Overlay::Update {
             return update::overlay(self, cx);

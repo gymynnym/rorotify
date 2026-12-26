@@ -183,6 +183,26 @@ pub(crate) fn render(
                 )
                 .child(divider())
                 .child(breadcrumb)
+                .when(
+                    library.navigation.location.source() == &Location::Playlists,
+                    |row| {
+                        row.child(
+                            Button::new("create-playlist")
+                                .small()
+                                .text_sm()
+                                .map(crate::app::motion::feedback)
+                                .icon_with_label(
+                                    IconName::Plus,
+                                    t!("library.new_playlist").into_owned(),
+                                    width < 480.,
+                                )
+                                .target(Target::CreatePlaylist, cx)
+                                .on_click(cx.listener(|client, _, window, cx| {
+                                    client.open_create_playlist_dialog(window, cx);
+                                })),
+                        )
+                    },
+                )
                 .when(!library.navigation.location.is_search(), |row| {
                     let search_label = t!("common.search").into_owned();
                     row.child(
@@ -306,15 +326,44 @@ pub(crate) fn render(
                                         .truncate(),
                                 )
                                 .child(
-                                    Label::new(
-                                        match collection.kind {
-                                            CollectionKind::Album => t!("common.album"),
-                                            CollectionKind::Playlist => t!("common.playlist"),
-                                        }
-                                        .into_owned(),
-                                    )
+                                    Label::new(match collection.kind {
+                                        CollectionKind::Album => t!("common.album").into_owned(),
+                                        CollectionKind::Playlist => match collection.public {
+                                            Some(true) => format!(
+                                                "{} / {}",
+                                                t!("common.playlist"),
+                                                t!("library.playlist_visibility_public")
+                                            ),
+                                            Some(false) => format!(
+                                                "{} / {}",
+                                                t!("common.playlist"),
+                                                t!("library.playlist_visibility_private")
+                                            ),
+                                            None => t!("common.playlist").into_owned(),
+                                        },
+                                    })
                                     .text_xs()
                                     .text_color(cx.theme().muted_foreground),
+                                )
+                                .when_some(
+                                    collection.description.as_ref(),
+                                    |header, description| {
+                                        let full = SharedString::from(description.clone());
+                                        header.child(
+                                            div()
+                                                .id("playlist-detail-description")
+                                                .min_w_0()
+                                                .tooltip(move |window, cx| {
+                                                    Tooltip::new(full.clone()).build(window, cx)
+                                                })
+                                                .child(
+                                                    media_label(description.clone(), cx)
+                                                        .text_xs()
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .truncate(),
+                                                ),
+                                        )
+                                    },
                                 )
                                 .child(super::actions::collection_controls(
                                     library,
@@ -596,6 +645,8 @@ mod tests {
             id: "col-1".into(),
             title: title.into(),
             subtitle: String::new(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: None,
             owner_id: None,

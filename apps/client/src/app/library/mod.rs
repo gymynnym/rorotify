@@ -7,6 +7,7 @@ mod keyboard;
 mod layout;
 mod navigation;
 mod playlist;
+mod playlist_dialog;
 mod refresh;
 mod saved;
 mod scrolling;
@@ -84,6 +85,7 @@ pub(super) struct Library {
     album_lookup: Option<Task<()>>,
     saved: saved::SavedState,
     playlist_edit: playlist::PlaylistEditState,
+    playlist_dialog: Option<playlist_dialog::PlaylistDialog>,
     song_menu: song::SongMenuState,
     mutation_worker: LibraryWorker,
     _mutation_events: Task<()>,

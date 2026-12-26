@@ -127,6 +127,8 @@ mod tests {
             kind: CollectionKind::Album,
             title: id.into(),
             subtitle: String::new(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: None,
             owner_id: None,

@@ -6,7 +6,10 @@ use rust_i18n::t;
 use std::time::Duration;
 
 use crate::{
-    app::{Client, components::toggle_icon_button},
+    app::{
+        Client,
+        components::{icon_button, toggle_icon_button},
+    },
     integration::catalog::{Collection, CollectionKind, CollectionTracks, Location, Song},
 };
 
@@ -218,6 +221,7 @@ pub(super) fn collection_controls(
     let follow_playlist_id = (collection.is_followable_by(user_id)
         && super::saved::playlist_uri(&collection.id).is_some())
     .then(|| collection.id.clone());
+    let edit_playlist = collection.is_owned_by(user_id).then(|| collection.clone());
     h_flex()
         .gap_2()
         .items_center()
@@ -296,6 +300,31 @@ pub(super) fn collection_controls(
                 .disabled(busy)
                 .on_click(cx.listener(move |client, _, _, cx| {
                     client.toggle_playlist_followed(playlist_id.clone(), cx);
+                })),
+            )
+        })
+        .when_some(edit_playlist, |row, playlist| {
+            let delete_target = playlist.clone();
+            row.child(
+                icon_button(
+                    "library-edit-playlist",
+                    IconName::Pencil,
+                    t!("library.edit_playlist").into_owned(),
+                )
+                .target(Target::EditPlaylist, cx)
+                .on_click(cx.listener(move |client, _, window, cx| {
+                    client.open_edit_playlist_dialog(&playlist, window, cx);
+                })),
+            )
+            .child(
+                icon_button(
+                    "library-delete-playlist",
+                    IconName::Trash,
+                    t!("library.delete_playlist").into_owned(),
+                )
+                .target(Target::DeletePlaylist, cx)
+                .on_click(cx.listener(move |client, _, _, cx| {
+                    client.open_delete_playlist_dialog(&delete_target, cx);
                 })),
             )
         })

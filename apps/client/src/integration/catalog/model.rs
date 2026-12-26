@@ -13,6 +13,8 @@ pub struct Collection {
     pub kind: CollectionKind,
     pub title: String,
     pub subtitle: String,
+    pub description: Option<String>,
+    pub public: Option<bool>,
     pub artwork_url: Option<String>,
     pub total: Option<usize>,
     pub owner_id: Option<String>,

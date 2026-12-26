@@ -7,6 +7,8 @@ fn album() -> Collection {
         kind: CollectionKind::Album,
         title: "Parent album".into(),
         subtitle: "Artist".into(),
+        description: None,
+        public: None,
         artwork_url: Some("https://i.scdn.co/image/test".into()),
         total: Some(2),
         owner_id: None,
@@ -282,4 +284,31 @@ fn liked_songs_parse_saved_tracks_and_pagination() {
         panic!("expected song item");
     };
     assert!(second.unavailable);
+}
+
+#[test]
+fn parse_playlist_decodes_description_and_preserves_visibility() {
+    let value = json!({
+        "id": "P".repeat(22),
+        "name": "Late Night",
+        "description": "Rock &amp; Roll &#x27;26 &lt;live&gt;",
+        "public": false,
+        "collaborative": false,
+        "snapshot_id": "snap-1",
+        "owner": { "id": "user-1", "display_name": "Alice" },
+        "images": [],
+        "items": { "total": 0 }
+    });
+    let playlist = parse_playlist(&value).unwrap();
+    assert_eq!(playlist.id, "P".repeat(22));
+    assert_eq!(playlist.title, "Late Night");
+    assert_eq!(
+        playlist.description.as_deref(),
+        Some("Rock & Roll '26 <live>")
+    );
+    assert_eq!(playlist.public, Some(false));
+    assert_eq!(playlist.owner_id.as_deref(), Some("user-1"));
+    assert_eq!(playlist.subtitle, "Alice");
+
+    assert!(parse_playlist(&json!({ "name": "Missing ID" })).is_err());
 }

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use gpui::Context;
+use gpui::{Context, Window};
 use rust_i18n::t;
 
 use super::{LibraryTab, actions::ActionNotice};
@@ -274,6 +274,7 @@ impl Client {
     pub(super) fn apply_library_action_event(
         &mut self,
         event: LibraryActionEvent,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match event {
@@ -339,7 +340,7 @@ impl Client {
                 }
                 self.notify_playback(cx);
             }
-            other => self.apply_playlist_action_event(other, cx),
+            other => self.apply_playlist_action_event(other, window, cx),
         }
     }
 }

@@ -16,6 +16,21 @@ pub enum LibraryAction {
         uri: String,
         saved: bool,
     },
+    CreatePlaylist {
+        name: String,
+        description: String,
+        public: bool,
+    },
+    UpdatePlaylistDetails {
+        playlist_id: String,
+        name: String,
+        description: String,
+        public: Option<bool>,
+    },
+    DeletePlaylist {
+        playlist_id: String,
+        playlist_title: String,
+    },
     AddPlaylistTrack {
         playlist_id: String,
         playlist_title: String,
@@ -43,6 +58,19 @@ pub enum LibraryActionEvent {
     SavedUpdated {
         uri: String,
         saved: bool,
+        result: Result<(), String>,
+    },
+    PlaylistCreated(Result<super::Collection, String>),
+    PlaylistUpdated {
+        playlist_id: String,
+        name: String,
+        description: Option<String>,
+        public: Option<bool>,
+        result: Result<(), String>,
+    },
+    PlaylistDeleted {
+        playlist_id: String,
+        playlist_title: String,
         result: Result<(), String>,
     },
     PlaylistTrackAdded {
@@ -103,6 +131,57 @@ impl LibraryWorker {
                             })
                             .map_err(|error| error.to_string());
                         LibraryActionEvent::SavedUpdated { uri, saved, result }
+                    }
+                    LibraryAction::CreatePlaylist {
+                        name,
+                        description,
+                        public,
+                    } => {
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| {
+                                spotify.create_playlist(&name, &description, public)
+                            })
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistCreated(result)
+                    }
+                    LibraryAction::UpdatePlaylistDetails {
+                        playlist_id,
+                        name,
+                        description,
+                        public,
+                    } => {
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| {
+                                spotify.update_playlist_details(
+                                    &playlist_id,
+                                    &name,
+                                    &description,
+                                    public,
+                                )
+                            })
+                            .map_err(|error| error.to_string());
+                        let trimmed_description = description.trim();
+                        LibraryActionEvent::PlaylistUpdated {
+                            playlist_id,
+                            name: name.trim().to_owned(),
+                            description: (!trimmed_description.is_empty())
+                                .then(|| trimmed_description.to_owned()),
+                            public,
+                            result,
+                        }
+                    }
+                    LibraryAction::DeletePlaylist {
+                        playlist_id,
+                        playlist_title,
+                    } => {
+                        let result = ensure_api(&mut api)
+                            .and_then(|spotify| spotify.delete_playlist(&playlist_id))
+                            .map_err(|error| error.to_string());
+                        LibraryActionEvent::PlaylistDeleted {
+                            playlist_id,
+                            playlist_title,
+                            result,
+                        }
                     }
                     LibraryAction::AddPlaylistTrack {
                         playlist_id,
@@ -198,6 +277,42 @@ impl LibraryWorker {
     pub fn set_saved(&self, uri: String, saved: bool) -> bool {
         self.requests
             .try_send(LibraryAction::SetSaved { uri, saved })
+            .is_ok()
+    }
+
+    pub fn create_playlist(&self, name: String, description: String, public: bool) -> bool {
+        self.requests
+            .try_send(LibraryAction::CreatePlaylist {
+                name,
+                description,
+                public,
+            })
+            .is_ok()
+    }
+
+    pub fn update_playlist_details(
+        &self,
+        playlist_id: String,
+        name: String,
+        description: String,
+        public: Option<bool>,
+    ) -> bool {
+        self.requests
+            .try_send(LibraryAction::UpdatePlaylistDetails {
+                playlist_id,
+                name,
+                description,
+                public,
+            })
+            .is_ok()
+    }
+
+    pub fn delete_playlist(&self, playlist_id: String, playlist_title: String) -> bool {
+        self.requests
+            .try_send(LibraryAction::DeletePlaylist {
+                playlist_id,
+                playlist_title,
+            })
             .is_ok()
     }
 

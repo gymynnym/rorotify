@@ -213,6 +213,16 @@ fn parse_item(value: &Value, location: &Location, number: usize) -> Item {
     }
 }
 
+pub(super) fn parse_playlist(value: &Value) -> Result<Collection> {
+    let playlist = collection(value, CollectionKind::Playlist);
+    ensure!(
+        !playlist.id.is_empty(),
+        "{}",
+        t!("integration.catalog.parse_failed")
+    );
+    Ok(playlist)
+}
+
 fn collection(value: &Value, kind: CollectionKind) -> Collection {
     Collection {
         id: value["id"].as_str().unwrap_or_default().to_owned(),
@@ -227,6 +237,17 @@ fn collection(value: &Value, kind: CollectionKind) -> Collection {
                 .as_str()
                 .unwrap_or("Spotify")
                 .to_owned(),
+        },
+        description: match kind {
+            CollectionKind::Playlist => value["description"]
+                .as_str()
+                .map(decode_playlist_description)
+                .filter(|text| !text.is_empty()),
+            CollectionKind::Album => None,
+        },
+        public: match kind {
+            CollectionKind::Playlist => value["public"].as_bool(),
+            CollectionKind::Album => None,
         },
         artwork_url: image(&value["images"]),
         total: match kind {
@@ -297,6 +318,17 @@ fn artists(value: &Value) -> String {
 
 fn image(value: &Value) -> Option<String> {
     super::track::album_artwork_url(value.as_array()?)
+}
+
+fn decode_playlist_description(raw: &str) -> String {
+    raw.trim()
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&#x2F;", "/")
 }
 
 #[cfg(test)]

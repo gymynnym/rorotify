@@ -510,10 +510,34 @@ impl Client {
     pub(super) fn apply_playlist_action_event(
         &mut self,
         event: crate::integration::catalog::LibraryActionEvent,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         use crate::integration::catalog::LibraryActionEvent::*;
         match event {
+            PlaylistCreated(result) => self.finish_playlist_created(result, window, cx),
+            PlaylistUpdated {
+                playlist_id,
+                name,
+                description,
+                public,
+                result,
+            } => self.finish_playlist_updated(
+                super::playlist_dialog::PlaylistDetailsUpdate {
+                    playlist_id,
+                    name,
+                    description,
+                    public,
+                },
+                result,
+                window,
+                cx,
+            ),
+            PlaylistDeleted {
+                playlist_id,
+                playlist_title,
+                result,
+            } => self.finish_playlist_deleted(playlist_id, playlist_title, result, window, cx),
             PlaylistsLoaded(result) => {
                 self.library.playlist_edit.playlists_loading = false;
                 match result {
@@ -967,6 +991,8 @@ mod tests {
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
             subtitle: String::new(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: None,
             owner_id: None,
@@ -995,6 +1021,8 @@ mod tests {
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
             subtitle: "Owner".into(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: Some(5),
             owner_id: Some("user-1".into()),
@@ -1021,6 +1049,8 @@ mod tests {
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
             subtitle: "Owner".into(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: Some(5),
             owner_id: Some("user-1".into()),

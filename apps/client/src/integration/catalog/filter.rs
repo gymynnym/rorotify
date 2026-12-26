@@ -149,6 +149,8 @@ mod tests {
             kind: CollectionKind::Playlist,
             title: "List".into(),
             subtitle: String::new(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: Some(4),
             owner_id: None,

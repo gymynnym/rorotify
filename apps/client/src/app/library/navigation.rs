@@ -171,6 +171,52 @@ impl Navigation {
         }
     }
 
+    pub fn update_playlist_details(
+        &mut self,
+        playlist_id: &str,
+        name: &str,
+        description: Option<&str>,
+        public: Option<bool>,
+    ) {
+        update_location_details(&mut self.location, playlist_id, name, description, public);
+        for entry in &mut self.back {
+            update_location_details(&mut entry.location, playlist_id, name, description, public);
+            if let PreviousPage::List(list) = &mut entry.page {
+                for item in &mut list.page.items {
+                    if let Item::Collection(collection) = item
+                        && collection.id == playlist_id
+                    {
+                        apply_collection_details(collection, name, description, public);
+                    }
+                }
+            }
+        }
+        for location in &mut self.forward {
+            update_location_details(location, playlist_id, name, description, public);
+        }
+    }
+
+    pub fn leave_deleted_playlist(&mut self, playlist_id: &str) -> Option<PreviousPage> {
+        self.back
+            .retain(|entry| !is_playlist_detail(&entry.location, playlist_id));
+        self.forward
+            .retain(|location| !is_playlist_detail(location, playlist_id));
+        if !is_playlist_detail(&self.location, playlist_id) {
+            return None;
+        }
+        if self
+            .back
+            .last()
+            .is_some_and(|entry| entry.is_saved_tab(&Location::Playlists))
+            && let Some(entry) = self.back.pop()
+        {
+            self.location = entry.location;
+            return Some(entry.page);
+        }
+        self.location = Location::Playlists;
+        Some(PreviousPage::Reload)
+    }
+
     pub fn back(&mut self) -> Option<PreviousPage> {
         let entry = self.back.pop()?;
         self.forward
@@ -187,6 +233,46 @@ impl Navigation {
     }
 }
 
+fn update_location_details(
+    location: &mut Location,
+    playlist_id: &str,
+    name: &str,
+    description: Option<&str>,
+    public: Option<bool>,
+) {
+    match location {
+        Location::Detail(collection) if collection.id == playlist_id => {
+            apply_collection_details(collection, name, description, public);
+        }
+        Location::Filter { source, .. } => {
+            update_location_details(source, playlist_id, name, description, public);
+        }
+        _ => {}
+    }
+}
+
+fn apply_collection_details(
+    collection: &mut crate::integration::catalog::Collection,
+    name: &str,
+    description: Option<&str>,
+    public: Option<bool>,
+) {
+    collection.title = name.to_owned();
+    collection.description = description.map(str::to_owned);
+    if let Some(public) = public {
+        collection.public = Some(public);
+    }
+}
+
+fn is_playlist_detail(location: &Location, playlist_id: &str) -> bool {
+    matches!(
+        location.source(),
+        Location::Detail(collection)
+            if collection.kind == crate::integration::catalog::CollectionKind::Playlist
+                && collection.id == playlist_id
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +285,8 @@ mod tests {
             kind: CollectionKind::Album,
             title: format!("Album {index}"),
             subtitle: String::new(),
+            description: None,
+            public: None,
             artwork_url: None,
             total: None,
             owner_id: None,
@@ -403,5 +491,97 @@ mod tests {
         assert!(list.pinned);
         assert_eq!(list.selected, 0);
         assert_eq!(list.page_selected(), None);
+    }
+
+    #[test]
+    fn updating_playlist_details_syncs_current_history_and_saved_list() {
+        let mut playlist = album(7);
+        playlist.kind = CollectionKind::Playlist;
+        playlist.title = "Old Name".into();
+        playlist.description = Some("Old desc".into());
+        playlist.public = Some(false);
+
+        let mut history = Navigation {
+            location: Location::Playlists,
+            ..Default::default()
+        };
+        let mut page = Page {
+            items: vec![Item::Collection(playlist.clone())],
+            offset: 0,
+            total: 1,
+            next: None,
+        };
+        history.visit(Location::Detail(playlist.clone()));
+        history.save_list(
+            &mut page,
+            &mut UniformListScrollHandle::new(),
+            &mut (0..1),
+            Some(Target::Item(1)),
+            layout(false),
+        );
+
+        history.update_playlist_details("7", "New Name", Some("Updated"), Some(true));
+        let Location::Detail(current) = &history.location else {
+            panic!("expected playlist detail location");
+        };
+        assert_eq!(current.title, "New Name");
+        assert_eq!(current.description.as_deref(), Some("Updated"));
+        assert_eq!(current.public, Some(true));
+
+        let Some(PreviousPage::List(saved)) = history.back() else {
+            panic!("expected saved list");
+        };
+        let Item::Collection(listed) = &saved.page.items[0] else {
+            panic!("expected playlist item");
+        };
+        assert_eq!(listed.title, "New Name");
+        assert_eq!(listed.description.as_deref(), Some("Updated"));
+        assert_eq!(listed.public, Some(true));
+
+        assert!(history.forward());
+        let Location::Detail(forward) = &history.location else {
+            panic!("expected forward playlist detail");
+        };
+        assert_eq!(forward.title, "New Name");
+        assert_eq!(forward.description.as_deref(), Some("Updated"));
+        assert_eq!(forward.public, Some(true));
+    }
+
+    #[test]
+    fn leaving_deleted_playlist_prunes_history_and_returns_to_playlists() {
+        let mut playlist = album(9);
+        playlist.kind = CollectionKind::Playlist;
+        let mut other = album(10);
+        other.kind = CollectionKind::Playlist;
+
+        let mut history = Navigation {
+            location: Location::Playlists,
+            ..Default::default()
+        };
+        let mut page = Page {
+            items: vec![
+                Item::Collection(playlist.clone()),
+                Item::Collection(other.clone()),
+            ],
+            offset: 0,
+            total: 2,
+            next: None,
+        };
+        history.visit(Location::Detail(playlist.clone()));
+        history.save_list(
+            &mut page,
+            &mut UniformListScrollHandle::new(),
+            &mut (0..2),
+            Some(Target::Item(1)),
+            layout(false),
+        );
+        history.visit(Location::Detail(other.clone()));
+        assert!(history.back().is_some());
+
+        let result = history.leave_deleted_playlist("9");
+        assert!(matches!(result, Some(PreviousPage::List(_))));
+        assert_eq!(history.location, Location::Playlists);
+        assert!(history.back.is_empty());
+        assert_eq!(history.forward, vec![Location::Detail(other)]);
     }
 }

@@ -13,7 +13,7 @@
 
 ## API 사용
 
-- 저장한 앨범, 내 플레이리스트, 상세 곡 목록과 앨범/플레이리스트/곡 검색 결과를 페이지 단위로 조회하며, 좋아요 표시한 곡, 저장한 앨범과 팔로우한 플레이리스트 변경은 `/v1/me/library`로, 편집 가능한 플레이리스트 수정은 `/v1/playlists/{id}/items`로 처리한다. [라이브러리](../library/_index.ko-KR.md)
+- 저장한 앨범, 내 플레이리스트, 상세 곡 목록과 앨범/플레이리스트/곡 검색 결과를 페이지 단위로 조회하며, 좋아요 표시한 곡, 저장한 앨범, 팔로우한 플레이리스트 변경과 플레이리스트 삭제는 `/v1/me/library`로, 새 플레이리스트 생성은 `POST /v1/me/playlists`로, 플레이리스트 정보 수정은 `PUT /v1/playlists/{id}`로, 편집 가능한 플레이리스트 곡 수정은 `/v1/playlists/{id}/items`로 처리한다. [라이브러리](../library/_index.ko-KR.md)
 - 현재 재생 상태와 기기 목록을 조회하고 재생/일시정지, 탐색, 음량 조절, 기기 전환을 요청한다. 대기열은 조회하거나 변경하지 않는다. 사용자 프로필에서 표시 이름을 조회해 사이드바에 표시한다.
 - 네트워크 요청은 별도 작업 스레드에서 처리하며 요청 제한의 재시도 대기 시간을 준수한다. 본문 없는 `PUT`, `POST`, `DELETE` 요청에는 `Content-Length: 0`을 명시해 HTTP 411 응답을 방지하며, 라이브러리 항목 URI는 쿼리 문자열로 전달한다.
 
@@ -22,4 +22,4 @@
 [Spotify PKCE 인증](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow)에서 사용할 기능에 맞춰 [권한](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes)을 요청한다. 인증 요청의 `scope` 값은 공백으로 구분한다.
 
 - 재생 상태와 기기 조회에는 `user-read-playback-state`, [재생 제어](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback)에는 `user-modify-playback-state`와 Spotify Premium이 필요하다.
-- 저장한 앨범과 좋아요 표시한 곡 조회에는 `user-library-read`, 좋아요 표시한 곡과 저장한 앨범 추가/제거에는 `user-library-modify`, 비공개 플레이리스트 조회에는 `playlist-read-private`, 공동 편집 플레이리스트 조회에는 `playlist-read-collaborative`, 플레이리스트 팔로우/언팔로우와 소유하거나 공동 편집 가능한 플레이리스트 수정에는 `playlist-modify-public`과 `playlist-modify-private`이 필요하다.
+- 저장한 앨범과 좋아요 표시한 곡 조회에는 `user-library-read`, 좋아요 표시한 곡과 저장한 앨범 추가/제거에는 `user-library-modify`, 비공개 플레이리스트 조회에는 `playlist-read-private`, 공동 편집 플레이리스트 조회에는 `playlist-read-collaborative`, 플레이리스트 생성, 정보 수정, 삭제, 팔로우/언팔로우와 소유하거나 공동 편집 가능한 플레이리스트 곡 수정에는 `playlist-modify-public`과 `playlist-modify-private`이 필요하다.

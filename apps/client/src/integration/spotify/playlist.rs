@@ -1,9 +1,13 @@
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use reqwest::Method;
 use rust_i18n::t;
 use serde_json::{Value, json};
 
 use super::Spotify;
+use crate::integration::catalog::Collection;
+
+pub const MAX_PLAYLIST_NAME_LEN: usize = 100;
+pub const MAX_PLAYLIST_DESCRIPTION_LEN: usize = 300;
 
 pub(crate) fn is_valid_playlist_id(id: &str) -> bool {
     id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -12,6 +16,33 @@ pub(crate) fn is_valid_playlist_id(id: &str) -> bool {
 pub(crate) fn is_valid_track_uri(uri: &str) -> bool {
     uri.strip_prefix("spotify:track:")
         .is_some_and(is_valid_playlist_id)
+}
+
+pub(crate) fn validate_playlist_details(name: &str, description: &str) -> Result<(String, String)> {
+    let name = name.trim();
+    ensure!(
+        !name.is_empty(),
+        "{}",
+        t!("library.error.playlist_name_required")
+    );
+    ensure!(
+        name.chars().count() <= MAX_PLAYLIST_NAME_LEN,
+        "{}",
+        t!(
+            "library.error.playlist_name_too_long",
+            max = MAX_PLAYLIST_NAME_LEN
+        )
+    );
+    let description = description.trim();
+    ensure!(
+        description.chars().count() <= MAX_PLAYLIST_DESCRIPTION_LEN,
+        "{}",
+        t!(
+            "library.error.playlist_description_too_long",
+            max = MAX_PLAYLIST_DESCRIPTION_LEN
+        )
+    );
+    Ok((name.to_owned(), description.to_owned()))
 }
 
 pub(crate) fn spotify_insert_before(from: usize, target_slot: usize) -> usize {
@@ -23,6 +54,37 @@ pub(crate) fn spotify_insert_before(from: usize, target_slot: usize) -> usize {
 }
 
 impl Spotify {
+    pub fn create_playlist(
+        &mut self,
+        name: &str,
+        description: &str,
+        public: bool,
+    ) -> Result<Collection> {
+        let (path, body) = build_create_request(name, description, public)?;
+        let value: Value = self
+            .request(Method::POST, &path, Some(body))?
+            .json()
+            .with_context(|| t!("integration.catalog.parse_failed"))?;
+        super::catalog::parse_playlist(&value)
+    }
+
+    pub fn update_playlist_details(
+        &mut self,
+        playlist_id: &str,
+        name: &str,
+        description: &str,
+        public: Option<bool>,
+    ) -> Result<()> {
+        let (path, body) = build_update_details_request(playlist_id, name, description, public)?;
+        self.request(Method::PUT, &path, Some(body))?;
+        Ok(())
+    }
+
+    pub fn delete_playlist(&mut self, playlist_id: &str) -> Result<()> {
+        let uris = [build_delete_uri(playlist_id)?];
+        self.remove_library_items(&uris)
+    }
+
     pub fn add_playlist_items(
         &mut self,
         playlist_id: &str,
@@ -55,6 +117,49 @@ impl Spotify {
         let response = self.request(Method::PUT, &path, Some(body))?;
         Ok(parse_snapshot_id(response.json().ok()))
     }
+}
+
+fn build_create_request(name: &str, description: &str, public: bool) -> Result<(String, Value)> {
+    let (name, description) = validate_playlist_details(name, description)?;
+    Ok((
+        "me/playlists".to_owned(),
+        json!({
+            "name": name,
+            "description": description,
+            "public": public,
+        }),
+    ))
+}
+
+fn build_update_details_request(
+    playlist_id: &str,
+    name: &str,
+    description: &str,
+    public: Option<bool>,
+) -> Result<(String, Value)> {
+    ensure!(
+        is_valid_playlist_id(playlist_id),
+        "{}",
+        t!("integration.catalog.invalid_collection_uri")
+    );
+    let (name, description) = validate_playlist_details(name, description)?;
+    let mut body = json!({
+        "name": name,
+        "description": description,
+    });
+    if let Some(public) = public {
+        body["public"] = Value::Bool(public);
+    }
+    Ok((format!("playlists/{playlist_id}"), body))
+}
+
+fn build_delete_uri(playlist_id: &str) -> Result<String> {
+    ensure!(
+        is_valid_playlist_id(playlist_id),
+        "{}",
+        t!("integration.catalog.invalid_collection_uri")
+    );
+    Ok(format!("spotify:playlist:{playlist_id}"))
 }
 
 fn build_add_request(playlist_id: &str, uris: &[String]) -> Result<(String, Value)> {
@@ -185,5 +290,57 @@ mod tests {
                 "snapshot_id": "snap-2"
             })
         );
+    }
+
+    #[test]
+    fn playlist_create_and_details_requests_validate_fields() {
+        let playlist = "P".repeat(22);
+
+        let (create_path, create_body) =
+            build_create_request("  Road Trip  ", "  Weekend drive  ", false).unwrap();
+        assert_eq!(create_path, "me/playlists");
+        assert_eq!(
+            create_body,
+            json!({
+                "name": "Road Trip",
+                "description": "Weekend drive",
+                "public": false,
+            })
+        );
+
+        let (update_path, update_body) =
+            build_update_details_request(&playlist, "Focus", "", Some(true)).unwrap();
+        assert_eq!(update_path, format!("playlists/{playlist}"));
+        assert_eq!(
+            update_body,
+            json!({
+                "name": "Focus",
+                "description": "",
+                "public": true,
+            })
+        );
+
+        let (_, collab_body) =
+            build_update_details_request(&playlist, "Shared", "Team list", None).unwrap();
+        assert_eq!(
+            collab_body,
+            json!({
+                "name": "Shared",
+                "description": "Team list",
+            })
+        );
+
+        assert!(build_create_request("   ", "", true).is_err());
+        assert!(build_create_request(&"a".repeat(MAX_PLAYLIST_NAME_LEN + 1), "", true).is_err());
+        assert!(
+            build_create_request("Ok", &"b".repeat(MAX_PLAYLIST_DESCRIPTION_LEN + 1), true)
+                .is_err()
+        );
+        assert!(build_update_details_request("bad", "Ok", "", Some(false)).is_err());
+        assert_eq!(
+            build_delete_uri(&playlist).unwrap(),
+            format!("spotify:playlist:{playlist}")
+        );
+        assert!(build_delete_uri("bad").is_err());
     }
 }

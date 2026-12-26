@@ -115,11 +115,11 @@ impl Library {
             }
         });
         let (mutation_worker, mutation_events) = LibraryWorker::start();
-        let mutation_task = cx.spawn(async move |client, cx| {
+        let mutation_task = cx.spawn_in(window, async move |client, cx| {
             while let Ok(event) = mutation_events.recv().await {
                 if client
-                    .update(cx, |client, cx| {
-                        client.apply_library_action_event(event, cx);
+                    .update_in(cx, |client, window, cx| {
+                        client.apply_library_action_event(event, window, cx);
                         cx.notify();
                     })
                     .is_err()
@@ -161,6 +161,7 @@ impl Library {
             album_lookup: None,
             saved: Default::default(),
             playlist_edit: Default::default(),
+            playlist_dialog: None,
             song_menu: Default::default(),
             mutation_worker,
             _mutation_events: mutation_task,
@@ -258,6 +259,7 @@ impl Library {
         self.shelves = Default::default();
         self.saved.clear();
         self.playlist_edit.clear();
+        self.playlist_dialog = None;
         self.song_menu = Default::default();
         self.mutation_worker.invalidate();
         self.connection.invalidate_cache();
@@ -319,6 +321,15 @@ impl Client {
         let Some(previous) = self.library.navigation.back() else {
             return;
         };
+        self.apply_previous_page(previous, window, cx);
+    }
+
+    pub(super) fn apply_previous_page(
+        &mut self,
+        previous: PreviousPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.restore_library_input(window, cx);
         match previous {
             PreviousPage::Reload => self.library.reset_page(cx),

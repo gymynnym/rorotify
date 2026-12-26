@@ -458,6 +458,8 @@ mod tests {
                         kind: CollectionKind::Playlist,
                         title: "Same title".into(),
                         subtitle: String::new(),
+                        description: None,
+                        public: None,
                         artwork_url: None,
                         total: None,
                         owner_id: None,

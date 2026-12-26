@@ -33,6 +33,7 @@ enum Overlay {
     GamJoin,
     GamParticipants,
     GamProfile,
+    PlaylistEditor,
     Update,
 }
 

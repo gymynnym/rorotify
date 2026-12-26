@@ -17,6 +17,7 @@ mod library;
 mod playlist;
 mod track;
 pub(crate) use library::is_valid_library_uri;
+pub(crate) use playlist::validate_playlist_details;
 use rorotify_core::{Device, PlaybackState};
 
 static TOKEN_REFRESH: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -117,7 +118,9 @@ impl Spotify {
                     if method != Method::GET && path.starts_with("me/library") {
                         bail!("{}", t!("integration.spotify.library_modify_forbidden"))
                     }
-                    if method != Method::GET && path.starts_with("playlists/") {
+                    if method != Method::GET
+                        && (path.starts_with("playlists/") || path.starts_with("me/playlists"))
+                    {
                         bail!("{}", t!("integration.spotify.playlist_modify_forbidden"))
                     }
                     bail!("{}", t!("integration.spotify.read_forbidden"))

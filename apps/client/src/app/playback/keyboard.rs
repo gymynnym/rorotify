@@ -35,6 +35,8 @@ impl Playback {
                 kind: CollectionKind::Album,
                 title: track.album.clone(),
                 subtitle: track.artist.clone(),
+                description: None,
+                public: None,
                 artwork_url: track.artwork_url.clone(),
                 total: None,
                 owner_id: None,
