@@ -1,5 +1,6 @@
 use rorotify_core::Track;
 use rust_i18n::t;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CollectionKind {
@@ -13,6 +14,8 @@ pub struct Collection {
     pub kind: CollectionKind,
     pub title: String,
     pub subtitle: String,
+    pub artists: Arc<[Artist]>,
+    pub release_year: Option<u16>,
     pub description: Option<String>,
     pub public: Option<bool>,
     pub artwork_url: Option<String>,
@@ -45,9 +48,36 @@ impl Collection {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ArtistSection {
+    #[default]
+    Discography,
+    Albums,
+    Singles,
+    AppearsOn,
+    Tracks,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Artist {
+    pub id: String,
+    pub name: String,
+    pub artwork_url: Option<String>,
+}
+
+impl Artist {
+    pub fn location(self) -> Location {
+        Location::Artist {
+            artist: self,
+            section: ArtistSection::Discography,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SearchKind {
     #[default]
     All,
+    Artists,
     Albums,
     Playlists,
     Tracks,
@@ -60,6 +90,10 @@ pub enum Location {
     Playlists,
     LikedSongs,
     Detail(Collection),
+    Artist {
+        artist: Artist,
+        section: ArtistSection,
+    },
     Filter {
         source: Box<Location>,
         query: String,
@@ -104,6 +138,10 @@ impl Location {
             self.source(),
             Self::LikedSongs
                 | Self::Detail(_)
+                | Self::Artist {
+                    section: ArtistSection::Tracks,
+                    ..
+                }
                 | Self::Search {
                     kind: SearchKind::Tracks,
                     ..
@@ -114,6 +152,7 @@ impl Location {
 
 #[derive(Clone, Debug)]
 pub struct Song {
+    pub artists: Arc<[Artist]>,
     pub track: Track,
     pub number: usize,
     pub disc: usize,
@@ -128,13 +167,25 @@ pub struct CollectionTracks {
 
 #[derive(Clone, Debug)]
 pub enum Item {
+    Artist(Artist),
     Collection(Collection),
     Song(Song),
 }
 
 impl Item {
+    pub fn destination(&self) -> Option<Location> {
+        match self {
+            Self::Artist(artist) => Some(artist.clone().location()),
+            Self::Collection(collection) if !collection.id.is_empty() => {
+                Some(Location::Detail(collection.clone()))
+            }
+            _ => None,
+        }
+    }
+
     pub fn kind_label(&self) -> String {
         match self {
+            Self::Artist(_) => t!("common.artist").into_owned(),
             Self::Collection(c) => match c.kind {
                 CollectionKind::Album => t!("common.album").into_owned(),
                 CollectionKind::Playlist => t!("common.playlist").into_owned(),
@@ -145,6 +196,7 @@ impl Item {
 
     pub fn title(&self) -> &str {
         match self {
+            Self::Artist(a) => &a.name,
             Self::Collection(c) => &c.title,
             Self::Song(s) => &s.track.title,
         }
@@ -152,6 +204,7 @@ impl Item {
 
     pub fn subtitle(&self) -> &str {
         match self {
+            Self::Artist(_) => "",
             Self::Collection(c) => &c.subtitle,
             Self::Song(s) => &s.track.artist,
         }
@@ -159,6 +212,7 @@ impl Item {
 
     pub fn artwork_url(&self) -> Option<&str> {
         match self {
+            Self::Artist(a) => a.artwork_url.as_deref(),
             Self::Collection(c) => c.artwork_url.as_deref(),
             Self::Song(s) => s.track.artwork_url.as_deref(),
         }

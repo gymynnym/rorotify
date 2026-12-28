@@ -306,6 +306,22 @@ impl Client {
                         client.remove_track_from_playlist(id.clone(), uri.clone(), cx);
                     }))
             });
+        let credits = song
+            .artists
+            .iter()
+            .map(|artist| {
+                let id = artist.id.clone();
+                PopupMenuItem::new(t!("library.open_artist", name = &artist.name).into_owned())
+                    .icon(leading_icon(IconName::Users))
+                    .on_click(cx.listener(move |client, _, window, cx| {
+                        client.lookup_library(
+                            crate::integration::catalog::Lookup::Artist(id.clone()),
+                            window,
+                            cx,
+                        );
+                    }))
+            })
+            .collect::<Vec<_>>();
         let menu = PopupMenu::build(window, cx, |menu, _, _| {
             menu.action_context(self.focus.clone())
                 .accessibility_label(t!("library.track_actions").into_owned())
@@ -314,6 +330,11 @@ impl Client {
                 .separator()
                 .item(playlist)
                 .item(like)
+                .when(!credits.is_empty(), |menu| {
+                    credits
+                        .into_iter()
+                        .fold(menu.separator(), |menu, credit| menu.item(credit))
+                })
                 .when_some(remove, |menu, item| menu.separator().item(item))
         });
         let dismiss = cx.subscribe(&menu, |client, _, _: &DismissEvent, cx| {
@@ -379,6 +400,7 @@ mod tests {
 
     fn track(unavailable: bool, valid: bool) -> Song {
         Song {
+            artists: Default::default(),
             track: rorotify_core::Track {
                 uri: if valid {
                     "spotify:track:abcdefghijklmnopqrstuv".into()

@@ -295,6 +295,14 @@ pub(crate) fn render(
                 super::search::render(library, cx),
             ))
         })
+        .map(|view| match library.navigation.location.source() {
+            Location::Artist { artist, section } => view.child(enter(
+                "artist-header",
+                Surface::Page,
+                super::artist::header(artist, *section, width, cx),
+            )),
+            _ => view,
+        })
         .when_some(
             match library.navigation.location.source() {
                 Location::Detail(c) => Some(c),
@@ -319,12 +327,11 @@ pub(crate) fn render(
                                 .min_w_0()
                                 .gap_1()
                                 .child(media_label(collection.title.clone(), cx).truncate())
-                                .child(
-                                    media_label(collection.subtitle.clone(), cx)
-                                        .text_sm()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .truncate(),
-                                )
+                                .child(super::artist::credits(
+                                    &collection.artists,
+                                    &collection.subtitle,
+                                    cx,
+                                ))
                                 .child(
                                     Label::new(match collection.kind {
                                         CollectionKind::Album => t!("common.album").into_owned(),
@@ -474,7 +481,25 @@ pub(crate) fn render(
                 && library.loading.is_none()
                 && library.error.is_none()
                 && library.page.items.is_empty(),
-            |view| view.child(empty_state(library)),
+            |view| {
+                if let Some(next) = library.page.next {
+                    view.child(
+                        h_flex().justify_center().py_3().child(
+                            Button::new("more-library-results")
+                                .label(t!("library.more_results").into_owned())
+                                .small()
+                                .map(crate::app::motion::feedback)
+                                .target(Target::Retry, cx)
+                                .on_click(cx.listener(move |client, _, _, cx| {
+                                    client.library.load(next);
+                                    cx.notify();
+                                })),
+                        ),
+                    )
+                } else {
+                    view.child(empty_state(library))
+                }
+            },
         )
         .when(show_items, |view| {
             if list_only || library.table_view {
@@ -504,6 +529,11 @@ fn empty_state(library: &Library) -> Empty {
             IconName::Search,
             t!("library.empty.filter_empty"),
             t!("library.empty.filter_empty_description"),
+        ),
+        Location::Artist { .. } => (
+            IconName::Users,
+            t!("library.empty.artist"),
+            t!("library.empty.artist_description"),
         ),
         Location::Albums => (
             IconName::Image,
@@ -556,6 +586,7 @@ struct BreadcrumbSegment {
 
 fn location_icon(location: &Location) -> IconName {
     match location.source() {
+        Location::Artist { .. } => IconName::Users,
         Location::Albums => IconName::Image,
         Location::Playlists => IconName::ListMusic,
         Location::LikedSongs => IconName::Heart,
@@ -570,6 +601,19 @@ fn location_icon(location: &Location) -> IconName {
 
 fn breadcrumbs(location: &Location) -> Vec<BreadcrumbSegment> {
     match location.source() {
+        Location::Artist { artist, .. } => vec![
+            BreadcrumbSegment {
+                label: t!("common.artists").into_owned(),
+                target: Some(Location::Search {
+                    query: artist.name.clone(),
+                    kind: crate::integration::catalog::SearchKind::Artists,
+                }),
+            },
+            BreadcrumbSegment {
+                label: artist.name.clone(),
+                target: None,
+            },
+        ],
         Location::Albums => vec![
             BreadcrumbSegment {
                 label: t!("common.library").into_owned(),
@@ -644,6 +688,8 @@ mod tests {
             kind,
             id: "col-1".into(),
             title: title.into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: String::new(),
             description: None,
             public: None,

@@ -20,9 +20,16 @@ struct Columns {
 }
 
 pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) -> Div {
+    let artists = matches!(
+        library.navigation.location,
+        Location::Search {
+            kind: crate::integration::catalog::SearchKind::Artists,
+            ..
+        }
+    );
     let columns = Columns {
-        artist: width >= 400.,
-        metadata: width >= 285.,
+        artist: !artists && width >= 400.,
+        metadata: !artists && width >= 285.,
     };
     let tracks = library.navigation.location.is_tracks();
     let overview = library.navigation.location.is_overview();
@@ -258,13 +265,20 @@ fn row(
         .moving
         .as_ref()
         .and_then(|edit| edit.indicator(index, library.page.items.len()));
-    let target = match item {
-        Item::Collection(c) if !c.id.is_empty() => Some(c.clone()),
-        _ => None,
-    };
+    let target = item.destination();
     let (detail, length, color) = match item {
+        Item::Artist(_) => (String::new(), String::new(), cx.theme().foreground),
         Item::Collection(c) => (
-            String::new(),
+            if matches!(
+                library.navigation.location.source(),
+                Location::Artist { .. }
+            ) {
+                c.release_year
+                    .map(|year| year.to_string())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            },
             c.total.map(|n| n.to_string()).unwrap_or_else(|| "—".into()),
             cx.theme().foreground,
         ),
@@ -311,7 +325,7 @@ fn row(
         .px_3()
         .h(ui_size(52.))
         .gap_2()
-        .child(crate::app::artwork::render(item.artwork_url(), 30., cx))
+        .child(super::artwork::thumbnail(item, 30., cx))
         .child(
             v_flex()
                 .flex_1()
@@ -335,12 +349,16 @@ fn row(
                 .w(ui_size(110.))
                 .when(!columns.artist, |column| column.hidden())
                 .min_w_0()
-                .child(
-                    media_label(item.subtitle().to_owned(), cx)
+                .child(match item {
+                    Item::Song(song) if !song.unavailable => {
+                        super::artist::credits(&song.artists, item.subtitle(), cx)
+                    }
+                    _ => media_label(item.subtitle().to_owned(), cx)
                         .text_sm()
                         .text_color(cx.theme().muted_foreground)
-                        .truncate(),
-                ),
+                        .truncate()
+                        .into_any_element(),
+                }),
         )
         .child(
             div()
@@ -360,7 +378,7 @@ fn row(
             Item::Song(track) => {
                 song::interactive(row, index, cx).child(song::controls(client, track, index, cx))
             }
-            Item::Collection(_) if library.navigation.location.is_overview() => {
+            Item::Artist(_) | Item::Collection(_) if library.navigation.location.is_overview() => {
                 row.child(div().w(ui_size(song::ACTION_WIDTH)).flex_shrink_0())
             }
             _ => row,
@@ -411,7 +429,7 @@ fn row(
         .when_some(target, |row, target| {
             row.cursor_pointer()
                 .on_click(cx.listener(move |client, _, window, cx| {
-                    client.navigate_library(Location::Detail(target.clone()), window, cx)
+                    client.navigate_library(target.clone(), window, cx)
                 }))
         })
         .map(|row| {

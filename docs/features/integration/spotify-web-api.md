@@ -13,7 +13,8 @@ Rorotify uses `spotify.client_id` from `~/.config/rorotify/credentials.toml` and
 
 ## API Usage
 
-- Saved albums, playlists, detail track lists, and album/playlist/track search results are fetched page by page; liked tracks, saved albums, followed playlists, and playlist deletions are updated through `/v1/me/library`, new playlists are created through `POST /v1/me/playlists`, playlist details are updated through `PUT /v1/playlists/{id}`, and editable playlist tracks are modified through `/v1/playlists/{id}/items`. See [Library](../library/_index.md).
+- [Artist Details](../library/artists.md) uses `GET /v1/artists/{id}` for profiles, `GET /v1/artists/{id}/albums` with `include_groups` for releases, and `GET /v1/search` with an artist filter for tracks.
+- The client requests saved albums, playlists, detail track lists, and artist/album/playlist/track search results page by page. Liked tracks, saved albums, followed playlists, and playlist deletions are updated through `/v1/me/library`, new playlists are created through `POST /v1/me/playlists`, playlist details are updated through `PUT /v1/playlists/{id}`, and editable playlist tracks are modified through `/v1/playlists/{id}/items`. See [Library](../library/_index.md).
 - The client queries the current playback state and available devices, and sends play/pause, seek, volume, and device transfer requests. It does not read or modify the Spotify queue. It also fetches the user's display name from their profile to show in the sidebar.
 - Network requests run on dedicated worker threads and honor rate-limit retry delays. Bodyless `PUT`, `POST`, and `DELETE` requests explicitly send `Content-Length: 0` to avoid HTTP 411 responses; library item URIs remain in the query string.
 

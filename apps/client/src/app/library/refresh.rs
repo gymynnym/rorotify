@@ -457,6 +457,8 @@ mod tests {
                         id: key.to_string(),
                         kind: CollectionKind::Playlist,
                         title: "Same title".into(),
+                        artists: Default::default(),
+                        release_year: None,
                         subtitle: String::new(),
                         description: None,
                         public: None,

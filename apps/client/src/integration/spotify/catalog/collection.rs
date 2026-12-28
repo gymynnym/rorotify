@@ -87,6 +87,7 @@ mod tests {
 
     fn song(title: &str, unavailable: bool) -> Item {
         Item::Song(Song {
+            artists: Default::default(),
             track: Track {
                 title: title.into(),
                 ..Default::default()

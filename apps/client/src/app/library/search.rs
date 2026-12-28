@@ -50,9 +50,10 @@ pub(super) fn render(library: &Library, cx: &mut Context<Client>) -> Div {
         )
         .when_some(global, |view, kind| {
             view.child(
-                h_flex().gap_1().children(
+                h_flex().flex_wrap().gap_1().children(
                     [
                         (SearchKind::All, t!("common.all")),
+                        (SearchKind::Artists, t!("common.artists")),
                         (SearchKind::Albums, t!("common.albums")),
                         (SearchKind::Playlists, t!("common.playlists")),
                         (SearchKind::Tracks, t!("common.tracks")),

@@ -30,7 +30,7 @@ Each documentation folder's `_index.md` serves strictly as an entry index, conta
 | [Design](features/design/_index.md) | Defines the interface layout, color themes, fonts, background blur, opacity, and effects. |
 | [Settings](features/settings/_index.md) | Uses local configuration files. |
 | [Playback](features/playback/_index.md) | Controls playback, displays the current track, and manages its own queue. |
-| [Library](features/library/_index.md) | Browses albums and playlists, and searches for albums and tracks. |
+| [Library](features/library/_index.md) | Browses artists, albums, and playlists, and searches the library and Spotify catalog. |
 | [Gam](features/gam/_index.md) | Synchronizes the queue and per-participant playback state over P2P with post-quantum MLS. |
 
 ## Development

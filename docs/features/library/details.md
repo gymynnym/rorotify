@@ -14,7 +14,7 @@ As you approach the end of the track list, the next page is fetched automaticall
 
 Track rows and search cards show **More track actions** and a filled heart for liked tracks. Hover over an unliked track or select it with the keyboard to reveal an outline heart. The artwork stays unobstructed and the title and other columns stay in place.
 
-Click **More track actions** or right-click the track to add it to the queue, play it now, add it to a playlist, or like or unlike it. Only editable playlists show a separate removal option at the bottom of the menu. Both the menu and the playlist picker support [keyboard navigation](../settings/keybindings.md#queue-and-playback).
+Click **More track actions** or right-click the track to add it to the queue, play it now, add it to a playlist, or like or unlike it. Select a credited artist to open [Artist Details](artists.md). Only editable playlists show a separate removal option at the bottom of the menu. Both the menu and the playlist picker support [keyboard navigation](../settings/keybindings.md#queue-and-playback).
 
 ## Playback and Queue Actions
 

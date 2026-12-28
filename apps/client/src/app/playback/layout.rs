@@ -88,6 +88,23 @@ pub(crate) fn render(client: &Client, cx: &mut Context<Client>) -> Div {
                                 .child(
                                     div()
                                         .min_w_0()
+                                        .id("now-playing-artist")
+                                        .when(playback.playing_artist_uri().is_some(), |view| {
+                                            cursor
+                                                .mark(Target::Artist, view, cx)
+                                                .role(gpui::Role::Button)
+                                                .aria_label(
+                                                    t!("library.primary_artist").into_owned(),
+                                                )
+                                                .cursor_pointer()
+                                                .hover(|style| {
+                                                    style.underline().text_color(active_icon)
+                                                })
+                                                .on_click(cx.listener(|client, _, window, cx| {
+                                                    client.point(Target::Artist, window, cx);
+                                                    client.activate_artist(window, cx);
+                                                }))
+                                        })
                                         .when(album.is_some(), |v| v.max_w(gpui::relative(0.45)))
                                         .child(
                                             media_label(

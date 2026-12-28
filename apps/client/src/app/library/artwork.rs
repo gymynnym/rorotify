@@ -1,7 +1,7 @@
 use super::Library;
 use crate::{
     app::artwork::{self, Region, Requests},
-    integration::catalog::Location,
+    integration::catalog::{Item, Location},
 };
 use gpui::App;
 
@@ -15,9 +15,18 @@ impl Library {
         requests.extend(&shelf.page.items, &shelf.visible, 6, |item| {
             item.artwork_url().map(str::to_owned)
         });
-        if let Location::Detail(collection) = self.navigation.location.source() {
-            requests.include(collection.artwork_url.as_deref());
+        match self.navigation.location.source() {
+            Location::Detail(collection) => requests.include(collection.artwork_url.as_deref()),
+            Location::Artist { artist, .. } => requests.include(artist.artwork_url.as_deref()),
+            _ => {}
         }
         artwork::request(Region::Library, requests, cx);
+    }
+}
+
+pub(super) fn thumbnail(item: &Item, edge: f32, cx: &App) -> gpui::AnyElement {
+    match item {
+        Item::Artist(artist) => super::artist::portrait(artist, edge, cx),
+        _ => artwork::render(item.artwork_url(), edge, cx),
     }
 }

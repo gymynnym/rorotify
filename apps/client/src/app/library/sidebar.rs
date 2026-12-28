@@ -199,7 +199,7 @@ pub(crate) fn render(
                                                         cx,
                                                     ))
                                                 }
-                                                Some((_, Item::Song(_))) => None,
+                                                Some((_, Item::Song(_) | Item::Artist(_))) => None,
                                             })
                                             .collect::<Vec<_>>()
                                     }),

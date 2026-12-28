@@ -158,7 +158,7 @@ impl Library {
             _events: task,
             _submit: submit,
             search_delay: None,
-            album_lookup: None,
+            catalog_lookup: None,
             saved: Default::default(),
             playlist_edit: Default::default(),
             playlist_dialog: None,
@@ -255,6 +255,7 @@ impl Library {
     }
 
     pub(in crate::app) fn reload_after_auth(&mut self, cx: &mut Context<Client>) {
+        self.catalog_lookup = None;
         self.navigation.discard_lists();
         self.shelves = Default::default();
         self.saved.clear();
@@ -344,7 +345,7 @@ impl Client {
 
     fn restore_library_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.library.search_delay = None;
-        self.library.album_lookup = None;
+        self.library.catalog_lookup = None;
         let location = self.library.navigation.location.clone();
         let tab = match location.source() {
             Location::Albums => Some(super::LibraryTab::Albums),
@@ -356,6 +357,11 @@ impl Client {
         }
         if let Some(query) = location.query() {
             let placeholder = match location.source() {
+                Location::Artist {
+                    section: crate::integration::catalog::ArtistSection::Tracks,
+                    ..
+                } => t!("library.search_placeholder.detail"),
+                Location::Artist { .. } => t!("library.search_placeholder.releases"),
                 Location::Albums => t!("library.search_placeholder.albums"),
                 Location::Playlists => t!("library.search_placeholder.playlists"),
                 Location::LikedSongs => t!("library.search_placeholder.liked_songs"),
@@ -426,7 +432,7 @@ impl Client {
     pub(super) fn submit_library_search(&mut self, cx: &mut Context<Self>) {
         let query = self.library.search_input.read(cx).value().trim().to_owned();
         if self.library.navigation.set_query(query) {
-            self.library.album_lookup = None;
+            self.library.catalog_lookup = None;
             self.library.reset_page(cx);
             cx.notify();
         }
@@ -444,14 +450,27 @@ impl Client {
             self.navigate_library(Location::Detail(album), window, cx);
             return;
         }
-        let task =
-            cx.background_spawn(async move { crate::integration::catalog::track_album(&uri) });
-        self.library.album_lookup = Some(cx.spawn_in(window, async move |client, cx| {
+        self.lookup_library(
+            crate::integration::catalog::Lookup::TrackAlbum(uri),
+            window,
+            cx,
+        );
+    }
+
+    pub(in crate::app) fn lookup_library(
+        &mut self,
+        lookup: crate::integration::catalog::Lookup,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.library.action_error = None;
+        let task = cx.background_spawn(async move { lookup.resolve() });
+        self.library.catalog_lookup = Some(cx.spawn_in(window, async move |client, cx| {
             let result = task.await;
             let _ = client.update_in(cx, |client, window, cx| {
-                client.library.album_lookup = None;
+                client.library.catalog_lookup = None;
                 match result {
-                    Ok(album) => client.navigate_library(Location::Detail(album), window, cx),
+                    Ok(location) => client.navigate_library(location, window, cx),
                     Err(error) => {
                         client.library.action_error = Some(error.to_string());
                         cx.notify();

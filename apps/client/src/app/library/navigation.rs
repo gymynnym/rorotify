@@ -105,6 +105,14 @@ impl Navigation {
         let offset = usize::from(pinned);
         let selected = match &self.location {
             Location::LikedSongs if pinned => 0,
+            Location::Artist { artist, .. } => {
+                let Some(index) = page.items.iter().position(
+                    |item| matches!(item, Item::Artist(candidate) if candidate.id == artist.id),
+                ) else {
+                    return;
+                };
+                index
+            }
             Location::Detail(opened) => {
                 let matches = |item: &Item| matches!(item, Item::Collection(c) if c.kind == opened.kind && c.id == opened.id);
                 match cursor {
@@ -284,6 +292,8 @@ mod tests {
             id: index.to_string(),
             kind: CollectionKind::Album,
             title: format!("Album {index}"),
+            artists: Default::default(),
+            release_year: None,
             subtitle: String::new(),
             description: None,
             public: None,
@@ -431,6 +441,62 @@ mod tests {
             }
             assert!(matches!(history.back(), Some(PreviousPage::Reload)));
         }
+    }
+
+    #[test]
+    fn artist_navigation_restores_results_then_release_selection() {
+        use crate::integration::catalog::{Artist, ArtistSection};
+        let artist = Artist {
+            id: "artist".into(),
+            name: "Artist".into(),
+            artwork_url: None,
+        };
+        let search = Location::Search {
+            query: "Artist".into(),
+            kind: SearchKind::Artists,
+        };
+        let mut history = Navigation {
+            location: search.clone(),
+            ..Default::default()
+        };
+        let mut results = Page {
+            items: vec![Item::Artist(artist.clone())],
+            total: 1,
+            ..Default::default()
+        };
+        history.visit(artist.clone().location());
+        history.save_list(
+            &mut results,
+            &mut UniformListScrollHandle::new(),
+            &mut (0..1),
+            None,
+            layout(false),
+        );
+        let Some(PreviousPage::List(list)) = history.back() else {
+            panic!()
+        };
+        assert_eq!(history.location, search);
+        assert_eq!(list.selected, 0);
+        assert!(history.forward());
+        let singles = Location::Artist {
+            artist,
+            section: ArtistSection::Singles,
+        };
+        history.visit(singles.clone());
+        history.visit(Location::Detail(album(31)));
+        history.save_list(
+            &mut albums(),
+            &mut UniformListScrollHandle::new(),
+            &mut (28..36),
+            Some(Target::Item(31)),
+            layout(false),
+        );
+        let Some(PreviousPage::List(list)) = history.back() else {
+            panic!()
+        };
+        assert_eq!(history.location, singles);
+        assert_eq!(list.selected, 31);
+        assert_eq!(list.visible, 28..36);
     }
 
     #[test]

@@ -6,7 +6,8 @@ mod worker;
 
 pub use library::{LibraryActionEvent, LibraryWorker};
 pub use model::{
-    Collection, CollectionKind, CollectionTracks, Item, Location, Page, SearchKind, Song,
+    Artist, ArtistSection, Collection, CollectionKind, CollectionTracks, Item, Location, Page,
+    SearchKind, Song,
 };
 pub use worker::{CatalogConnection, CatalogEvent};
 
@@ -21,6 +22,19 @@ pub(crate) fn validate_playlist_details(
     super::spotify::validate_playlist_details(name, description)
 }
 
-pub(crate) fn track_album(uri: &str) -> anyhow::Result<Collection> {
-    super::spotify::Spotify::new(super::credentials::Credentials::load()?)?.track_album(uri)
+pub(crate) enum Lookup {
+    TrackAlbum(String),
+    TrackArtist(String),
+    Artist(String),
+}
+
+impl Lookup {
+    pub(crate) fn resolve(self) -> anyhow::Result<Location> {
+        let mut api = super::spotify::Spotify::new(super::credentials::Credentials::load()?)?;
+        match self {
+            Self::TrackAlbum(uri) => api.track_album(&uri).map(Location::Detail),
+            Self::TrackArtist(uri) => api.track_artist(&uri).map(Artist::location),
+            Self::Artist(id) => api.artist_profile(&id).map(Artist::location),
+        }
+    }
 }

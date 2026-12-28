@@ -1,5 +1,6 @@
 use gpui_kit::assets::IconName;
 mod actions;
+mod artist;
 mod artwork;
 mod controller;
 mod grid;
@@ -82,7 +83,7 @@ pub(super) struct Library {
     _events: Task<()>,
     _submit: Subscription,
     search_delay: Option<Task<()>>,
-    album_lookup: Option<Task<()>>,
+    catalog_lookup: Option<Task<()>>,
     saved: saved::SavedState,
     playlist_edit: playlist::PlaylistEditState,
     playlist_dialog: Option<playlist_dialog::PlaylistDialog>,
@@ -106,8 +107,8 @@ impl Library {
         self.action_notice.as_ref()
     }
 
-    pub(in crate::app) fn checking_album(&self) -> bool {
-        self.album_lookup.is_some()
+    pub(in crate::app) fn checking_catalog(&self) -> bool {
+        self.catalog_lookup.is_some()
     }
 
     pub(in crate::app) fn loading_more(&self) -> bool {

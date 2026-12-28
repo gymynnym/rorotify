@@ -14,6 +14,18 @@ use gpui::{Context, Window};
 use rorotify_gam::state::Action;
 
 impl Playback {
+    pub(super) fn playing_artist_uri(&self) -> Option<&str> {
+        self.state
+            .track
+            .as_ref()
+            .filter(|track| {
+                !track.artist.is_empty()
+                    && crate::integration::catalog::is_valid_library_uri(&track.uri)
+                    && track.uri.starts_with("spotify:track:")
+            })
+            .map(|track| track.uri.as_str())
+    }
+
     pub(super) fn playing_album(&self) -> Option<(String, Collection)> {
         let track = self
             .state
@@ -34,6 +46,8 @@ impl Playback {
                 id: id.unwrap_or_default(),
                 kind: CollectionKind::Album,
                 title: track.album.clone(),
+                artists: Default::default(),
+                release_year: None,
                 subtitle: track.artist.clone(),
                 description: None,
                 public: None,
@@ -62,6 +76,9 @@ impl Playback {
     ) {
         match section {
             Section::Playback => {
+                if self.playing_artist_uri().is_some() {
+                    targets.push(Target::Artist);
+                }
                 if self.playing_album().is_some() {
                     targets.push(Target::Album);
                 }
@@ -125,6 +142,16 @@ impl Client {
             _ => return,
         };
         self.cursor.invoke(target, window, cx);
+    }
+
+    pub(in crate::app) fn activate_artist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(uri) = self.playback.playing_artist_uri() {
+            self.lookup_library(
+                crate::integration::catalog::Lookup::TrackArtist(uri.to_owned()),
+                window,
+                cx,
+            );
+        }
     }
 
     pub(in crate::app) fn activate_album(&mut self, window: &mut Window, cx: &mut Context<Self>) {

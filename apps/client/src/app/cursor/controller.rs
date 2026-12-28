@@ -23,6 +23,7 @@ impl Client {
                     cx,
                 );
             }
+            Target::Artist => self.activate_artist(window, cx),
             Target::Album => self.activate_album(window, cx),
             Target::Seek => self.player_key(Command::Toggle, window, cx),
             Target::Gam | Target::Devices => {

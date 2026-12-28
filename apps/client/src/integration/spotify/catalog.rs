@@ -7,23 +7,44 @@ mod collection;
 
 use super::Spotify;
 use crate::integration::catalog::{
-    Collection, CollectionKind, Item, Location, Page, SearchKind, Song,
+    Artist, ArtistSection, Collection, CollectionKind, Item, Location, Page, SearchKind, Song,
 };
 use rorotify_core::Track;
 
 impl Spotify {
-    pub(crate) fn track_album(&mut self, uri: &str) -> Result<Collection> {
+    fn track_details(&mut self, uri: &str) -> Result<Value> {
         let id = uri
             .strip_prefix("spotify:track:")
             .with_context(|| t!("integration.catalog.invalid_track_uri"))?;
         ensure!(
-            id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric()),
+            valid_id(id),
             "{}",
             t!("integration.catalog.malformed_track_uri")
         );
-        let value: Value = self
+        Ok(self
             .request(Method::GET, &format!("tracks/{id}"), None)?
+            .json()?)
+    }
+
+    pub(crate) fn artist_profile(&mut self, id: &str) -> Result<Artist> {
+        ensure!(valid_id(id), "{}", t!("integration.catalog.invalid_artist"));
+        let value: Value = self
+            .request(Method::GET, &format!("artists/{id}"), None)?
             .json()?;
+        artist(&value)
+            .filter(|profile| profile.id == id)
+            .with_context(|| t!("integration.catalog.invalid_artist"))
+    }
+
+    pub(crate) fn track_artist(&mut self, uri: &str) -> Result<Artist> {
+        let track = self.track_details(uri)?;
+        let primary = artist(&track["artists"][0])
+            .with_context(|| t!("integration.catalog.invalid_artist"))?;
+        self.artist_profile(&primary.id)
+    }
+
+    pub(crate) fn track_album(&mut self, uri: &str) -> Result<Collection> {
+        let value = self.track_details(uri)?;
         let album = collection(&value["album"], CollectionKind::Album);
         ensure!(
             !album.id.is_empty(),
@@ -43,16 +64,46 @@ impl Spotify {
     }
 }
 
+fn valid_id(id: &str) -> bool {
+    id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn artist(value: &Value) -> Option<Artist> {
+    let id = value["id"].as_str().filter(|id| valid_id(id))?;
+    let name = value["name"].as_str()?.trim();
+    (!name.is_empty()).then(|| Artist {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        artwork_url: image(&value["images"]),
+    })
+}
+
 fn path(location: &Location, offset: usize) -> Result<String> {
     let (endpoint, limit) = match location {
         Location::Filter { .. } => anyhow::bail!("{}", t!("integration.catalog.filter_local_only")),
         Location::Albums => ("me/albums".to_owned(), 30),
         Location::Playlists => ("me/playlists".to_owned(), 30),
         Location::LikedSongs => ("me/tracks".to_owned(), 50),
+        Location::Artist { artist, section } => {
+            ensure!(
+                valid_id(&artist.id),
+                "{}",
+                t!("integration.catalog.invalid_artist")
+            );
+            if *section == ArtistSection::Tracks {
+                return path(
+                    &Location::Search {
+                        query: format!("artist:\"{}\"", artist.name.replace('"', " ")),
+                        kind: SearchKind::Tracks,
+                    },
+                    offset,
+                );
+            }
+            (format!("artists/{}/albums", artist.id), 10)
+        }
         Location::Detail(collection) => {
             ensure!(
-                collection.id.len() == 22
-                    && collection.id.bytes().all(|b| b.is_ascii_alphanumeric()),
+                valid_id(&collection.id),
                 "{}",
                 t!("integration.catalog.invalid_collection_uri")
             );
@@ -84,13 +135,24 @@ fn path(location: &Location, offset: usize) -> Result<String> {
     url.query_pairs_mut()
         .append_pair("limit", &limit.to_string())
         .append_pair("offset", &offset.to_string());
+    if let Location::Artist { section, .. } = location {
+        let groups = match section {
+            ArtistSection::Discography => "album,single,compilation",
+            ArtistSection::Albums => "album",
+            ArtistSection::Singles => "single",
+            ArtistSection::AppearsOn => "appears_on",
+            ArtistSection::Tracks => unreachable!(),
+        };
+        url.query_pairs_mut().append_pair("include_groups", groups);
+    }
     if let Location::Search { query, kind } = location {
         url.query_pairs_mut()
             .append_pair("q", query.trim())
             .append_pair(
                 "type",
                 match kind {
-                    SearchKind::All => "album,playlist,track",
+                    SearchKind::All => "album,playlist,track,artist",
+                    SearchKind::Artists => "artist",
                     SearchKind::Playlists => "playlist",
                     SearchKind::Albums => "album",
                     SearchKind::Tracks => "track",
@@ -110,6 +172,7 @@ fn parse_page(value: &Value, location: &Location) -> Result<Page> {
             SearchKind::Albums,
             SearchKind::Playlists,
             SearchKind::Tracks,
+            SearchKind::Artists,
         ]
         .into_iter()
         .map(|kind| {
@@ -133,7 +196,26 @@ fn parse_page(value: &Value, location: &Location) -> Result<Page> {
             ..Default::default()
         });
     }
+    if let Location::Artist {
+        artist,
+        section: ArtistSection::Tracks,
+    } = location
+    {
+        let mut page = parse_page(
+            value,
+            &Location::Search {
+                query: String::new(),
+                kind: SearchKind::Tracks,
+            },
+        )?;
+        page.items.retain(|item| matches!(item, Item::Song(song) if song.artists.iter().any(|credit| credit.id == artist.id)));
+        return Ok(page);
+    }
     let value = match location {
+        Location::Search {
+            kind: SearchKind::Artists,
+            ..
+        } => &value["artists"],
         Location::Search {
             kind: SearchKind::Playlists,
             ..
@@ -170,7 +252,7 @@ fn parse_page(value: &Value, location: &Location) -> Result<Page> {
             .iter()
             .enumerate()
             .filter(|(_, value)| !location.is_search() || !value.is_null())
-            .map(|(index, value)| parse_item(value, location, offset + index + 1))
+            .filter_map(|(index, value)| parse_item(value, location, offset + index + 1))
             .collect(),
         offset,
         total,
@@ -178,8 +260,19 @@ fn parse_page(value: &Value, location: &Location) -> Result<Page> {
     })
 }
 
-fn parse_item(value: &Value, location: &Location, number: usize) -> Item {
-    match location {
+fn parse_item(value: &Value, location: &Location, number: usize) -> Option<Item> {
+    Some(match location {
+        Location::Search {
+            kind: SearchKind::Artists,
+            ..
+        } => Item::Artist(artist(value)?),
+        Location::Artist { .. } => {
+            let album = collection(value, CollectionKind::Album);
+            if !valid_id(&album.id) {
+                return None;
+            }
+            Item::Collection(album)
+        }
         Location::Filter { .. }
         | Location::Search {
             kind: SearchKind::All,
@@ -210,7 +303,7 @@ fn parse_item(value: &Value, location: &Location, number: usize) -> Item {
             };
             Item::Song(song(value, Some(parent), number))
         }
-    }
+    })
 }
 
 pub(super) fn parse_playlist(value: &Value) -> Result<Collection> {
@@ -227,6 +320,11 @@ fn collection(value: &Value, kind: CollectionKind) -> Collection {
     Collection {
         id: value["id"].as_str().unwrap_or_default().to_owned(),
         kind,
+        artists: artist_credits(value),
+        release_year: value["release_date"]
+            .as_str()
+            .and_then(|date| date.get(..4))
+            .and_then(|year| year.parse().ok()),
         title: value["name"]
             .as_str()
             .map(str::to_owned)
@@ -289,6 +387,7 @@ fn song(value: &Value, parent: Option<&Collection>, number: usize) -> Song {
         track.artwork_url = album.artwork_url.clone();
     }
     Song {
+        artists: artist_credits(value),
         unavailable: value.is_null()
             || value["is_local"] == true
             || value["is_playable"] == false
@@ -302,6 +401,15 @@ fn song(value: &Value, parent: Option<&Collection>, number: usize) -> Song {
         },
         disc: value["disc_number"].as_u64().unwrap_or(1) as usize,
     }
+}
+
+fn artist_credits(value: &Value) -> std::sync::Arc<[Artist]> {
+    value["artists"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(artist)
+        .collect()
 }
 
 fn artists(value: &Value) -> String {

@@ -5,6 +5,7 @@
 Browses saved albums and playlists, opens track lists, switches view modes, and searches library or Spotify catalogs.
 
 - [Albums and Playlists Tabs](library-tabs.md)
+- [Artist Details](artists.md)
 - [Track List Details](details.md)
 - [Grid and Table Views](view-mode.md)
 - [Search](search.md)

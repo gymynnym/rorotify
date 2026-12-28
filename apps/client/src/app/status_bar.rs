@@ -54,7 +54,7 @@ struct StatusSources<'a> {
     library_action_error: Option<&'a str>,
     soloist_error: Option<&'a str>,
     update_error: Option<&'a str>,
-    checking_album: bool,
+    checking_catalog: bool,
     filter_progress: Option<(usize, usize)>,
     loading_more: bool,
     gam_progress: Option<&'a str>,
@@ -128,10 +128,10 @@ fn select_status(sources: StatusSources<'_>) -> Option<StatusItem> {
             action: Some(StatusAction::DismissUpdateResult),
         });
     }
-    if sources.checking_album {
+    if sources.checking_catalog {
         return Some(StatusItem {
             kind: StatusKind::Progress,
-            message: t!("library.checking_album").into_owned(),
+            message: t!("library.checking_catalog").into_owned(),
             action: None,
         });
     }
@@ -235,7 +235,7 @@ impl Client {
             library_action_error: self.library.action_error(),
             soloist_error: self.soloist_installer.error(),
             update_error: self.updater.error(),
-            checking_album: self.library.checking_album(),
+            checking_catalog: self.library.checking_catalog(),
             filter_progress: self.library.filter_progress(),
             loading_more: self.library.loading_more(),
             gam_progress: self.gam.in_progress_status(),
@@ -433,7 +433,7 @@ mod tests {
             library_action_error: None,
             soloist_error: None,
             update_error: None,
-            checking_album: false,
+            checking_catalog: false,
             filter_progress: None,
             loading_more: false,
             gam_progress: None,

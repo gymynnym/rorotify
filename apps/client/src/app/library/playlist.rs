@@ -919,6 +919,7 @@ mod tests {
 
     fn song_item(id: &str, number: usize) -> Item {
         Item::Song(Song {
+            artists: Default::default(),
             track: Track {
                 uri: format!("spotify:track:{id}"),
                 title: format!("Song {id}"),
@@ -990,6 +991,8 @@ mod tests {
             id: id.into(),
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: String::new(),
             description: None,
             public: None,
@@ -1020,6 +1023,8 @@ mod tests {
             id: "P".repeat(22),
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: "Owner".into(),
             description: None,
             public: None,
@@ -1048,6 +1053,8 @@ mod tests {
             id: "P".repeat(22),
             kind: CollectionKind::Playlist,
             title: "Mix".into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: "Owner".into(),
             description: None,
             public: None,

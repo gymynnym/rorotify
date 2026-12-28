@@ -57,6 +57,7 @@ impl Library {
                         .filter_map(|(index, item)| {
                             let enabled = match item {
                                 Item::Song(song) => !song.unavailable,
+                                Item::Artist(_) => true,
                                 Item::Collection(collection) => !collection.id.is_empty(),
                             };
                             enabled.then_some(Target::Item(index + offset))
@@ -162,12 +163,13 @@ impl Client {
         } else {
             QueueAction::Play
         };
+        if !enqueue && let Some(destination) = item.as_ref().and_then(Item::destination) {
+            self.navigate_library(destination, window, cx);
+            self.cursor.remember(Target::Item(0));
+            return;
+        }
         match item {
-            Some(Item::Collection(collection)) if !enqueue => {
-                self.navigate_library(Location::Detail(collection), window, cx);
-                self.cursor.remember(Target::Item(0));
-            }
-            Some(Item::Collection(collection)) if !collection.id.is_empty() => {
+            Some(Item::Collection(collection)) if enqueue && !collection.id.is_empty() => {
                 self.library_collection(collection, action, cx)
             }
             Some(Item::Song(song)) => self.library_song(&song, action, cx),

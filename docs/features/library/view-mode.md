@@ -4,7 +4,7 @@
 
 ## View Modes
 
-Albums and Playlists lists, as well as the All, Albums, and Playlists tabs in Explore, can switch between Grid and Table views. Track detail lists and the Tracks tab in Explore are always displayed as a table. Grid view shows cover art, title, and secondary information, and Table view also displays album artwork on each row.
+Albums and Playlists lists, as well as the All, Artists, Albums, and Playlists tabs in Explore, can switch between Grid and Table views. Track detail lists and the Tracks tab in Explore are always displayed as a table. Grid view shows cover art, title, and secondary information, and Table view also displays album artwork on each row.
 
 The selected view mode is saved to `library.view_mode` in `config.toml` and restored on restart. Only visible rows are rendered, and cached album artwork is reused when loading additional pages or switching view modes.
 

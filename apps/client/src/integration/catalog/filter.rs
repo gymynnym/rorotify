@@ -107,7 +107,7 @@ impl CatalogCache {
 fn matches_query(item: &Item, query: &str) -> bool {
     let album = match item {
         Item::Song(song) => song.track.album.as_str(),
-        Item::Collection(_) => "",
+        Item::Artist(_) | Item::Collection(_) => "",
     };
     let text = format!("{} {} {}", item.title(), item.subtitle(), album).to_lowercase();
     query.split_whitespace().all(|word| text.contains(word))
@@ -124,6 +124,7 @@ mod tests {
             items: (start..start + 2)
                 .map(|index| {
                     Item::Song(Song {
+                        artists: Default::default(),
                         track: Track {
                             title: format!("Track {index}"),
                             artist: "Artist".into(),
@@ -148,6 +149,8 @@ mod tests {
             id: "id".into(),
             kind: CollectionKind::Playlist,
             title: "List".into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: String::new(),
             description: None,
             public: None,

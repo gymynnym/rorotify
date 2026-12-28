@@ -6,6 +6,8 @@ fn album() -> Collection {
         id: "A".repeat(22),
         kind: CollectionKind::Album,
         title: "Parent album".into(),
+        artists: Default::default(),
+        release_year: None,
         subtitle: "Artist".into(),
         description: None,
         public: None,
@@ -212,9 +214,10 @@ fn explore_interleaves_collections_and_tracks_and_skips_null_playlists() {
     assert!(
         path(&location, 0)
             .unwrap()
-            .contains("type=album%2Cplaylist%2Ctrack")
+            .contains("type=album%2Cplaylist%2Ctrack%2Cartist")
     );
     let value = json!({
+        "artists":{"items":[{"id":"A".repeat(22),"name":"artist"}],"offset":0,"limit":10},
         "albums":{"items":[{"name":"album"}],"offset":0,"limit":10},
         "playlists":{"items":[null,{"name":"playlist"}],"offset":0,"limit":10},
         "tracks":{"items":[{"uri":"spotify:track:example","name":"song","album":{"id":"album-id"}}],"offset":0,"limit":10}
@@ -222,7 +225,7 @@ fn explore_interleaves_collections_and_tracks_and_skips_null_playlists() {
     let page = parse_page(&value, &location).unwrap();
     assert_eq!(
         page.items.iter().map(Item::title).collect::<Vec<_>>(),
-        ["album", "playlist", "song"]
+        ["album", "playlist", "song", "artist"]
     );
     assert!(
         matches!(&page.items[2],Item::Song(song) if song.track.album_id.as_deref()==Some("album-id"))
@@ -311,4 +314,161 @@ fn parse_playlist_decodes_description_and_preserves_visibility() {
     assert_eq!(playlist.subtitle, "Alice");
 
     assert!(parse_playlist(&json!({ "name": "Missing ID" })).is_err());
+}
+
+fn artist_location(section: ArtistSection) -> Location {
+    Location::Artist {
+        artist: Artist {
+            id: "A".repeat(22),
+            name: "Artist & Guests".into(),
+            artwork_url: None,
+        },
+        section,
+    }
+}
+
+#[test]
+fn artist_search_opens_discography_and_skips_unusable_profiles() {
+    let location = Location::Search {
+        kind: SearchKind::Artists,
+        query: "Artist".into(),
+    };
+    assert_eq!(
+        path(&location, 10).unwrap(),
+        "search?limit=10&offset=10&q=Artist&type=artist"
+    );
+    let long = "VeryLongName".repeat(25);
+    let page = parse_page(&json!({"artists": {
+        "items":[null, {"id":"../invalid","name":"Artist"}, {"id":"A".repeat(22),"name":"  "},
+            {"id":"A".repeat(22),"name":"Artist & Guests","images":null},
+            {"id":"B".repeat(22),"name":long,"images":[{"url":"small","width":64},{"url":"large","width":640}]}],
+        "offset":10,"limit":10,"total":24,"next":"next"
+    }}), &location).unwrap();
+    assert_eq!(page.items.len(), 2);
+    assert_eq!(
+        page.items[0].destination(),
+        Some(artist_location(ArtistSection::Discography))
+    );
+    assert_eq!(page.items[1].title(), long);
+    assert_eq!(page.items[1].artwork_url(), Some("large"));
+    assert_eq!(page.next, Some(20));
+}
+
+#[test]
+fn artist_release_groups_preserve_album_navigation_and_pagination() {
+    for (section, groups) in [
+        (ArtistSection::Discography, "album%2Csingle%2Ccompilation"),
+        (ArtistSection::Albums, "album"),
+        (ArtistSection::Singles, "single"),
+        (ArtistSection::AppearsOn, "appears_on"),
+    ] {
+        let location = artist_location(section);
+        assert!(!location.is_tracks());
+        assert_eq!(
+            path(&location, 30).unwrap(),
+            format!(
+                "artists/{}/albums?limit=10&offset=30&include_groups={groups}",
+                "A".repeat(22)
+            )
+        );
+        let page = parse_page(&json!({"items":[
+            {"id":"B".repeat(22),"name":"First","release_date":"2001-09","artists":[{"name":"Guest"}]},
+            {"id":"C".repeat(22),"name":"Second"},
+            null
+        ],"offset":30,"limit":30,"total":65,"next":"next"}),&location).unwrap();
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(page.next, Some(60));
+        let Some(Location::Detail(first)) = page.items[0].destination() else {
+            panic!()
+        };
+        assert_eq!(first.kind, CollectionKind::Album);
+        assert_eq!(first.release_year, Some(2001));
+        assert_eq!(first.subtitle, "Guest");
+        assert_eq!(
+            path(&Location::Detail(first), 0).unwrap(),
+            format!("albums/{}/tracks?limit=50&offset=0", "B".repeat(22))
+        );
+    }
+    let invalid = Artist {
+        id: "../me".into(),
+        name: "Name".into(),
+        artwork_url: None,
+    };
+    assert!(path(&invalid.location(), 0).is_err());
+}
+
+#[test]
+fn artist_tracks_require_a_matching_credit_even_for_identical_names() {
+    let location = artist_location(ArtistSection::Tracks);
+    assert!(location.is_tracks());
+    let url = Url::parse(&format!(
+        "https://api.spotify.com/v1/{}",
+        path(&location, 0).unwrap()
+    ))
+    .unwrap();
+    let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
+    assert_eq!(params["q"], "artist:\"Artist & Guests\"");
+    assert_eq!(params["type"], "track");
+    let mut guest = track();
+    guest["artists"] = json!([{"id":"B".repeat(22),"name":"Another"},{"id":"A".repeat(22),"name":"Artist & Guests"}]);
+    let mut other = track();
+    other["artists"] = json!([{"id":"X".repeat(22),"name":"Artist & Guests"}]);
+    let page = parse_page(
+        &json!({"tracks":{"items":[other,guest],"offset":0,"limit":10,"total":12,"next":"next"}}),
+        &location,
+    )
+    .unwrap();
+    assert_eq!(page.next, Some(10));
+    assert_eq!(page.items.len(), 1);
+    let Item::Song(song) = &page.items[0] else {
+        panic!()
+    };
+    assert_eq!(song.artists.len(), 2);
+    assert_eq!(song.artists[1].id, "A".repeat(22));
+    assert!(!song.unavailable);
+}
+
+#[test]
+#[ignore = "Requires Spotify credentials and network access"]
+fn live_artist_search_profile_releases_and_tracks() {
+    let mut api =
+        Spotify::new(crate::integration::credentials::Credentials::load().unwrap()).unwrap();
+    let page = api
+        .catalog(
+            &Location::Search {
+                query: "Miles Davis".into(),
+                kind: SearchKind::All,
+            },
+            0,
+        )
+        .unwrap();
+    let profile = page
+        .items
+        .into_iter()
+        .find_map(|item| match item {
+            Item::Artist(a) => Some(a),
+            _ => None,
+        })
+        .unwrap();
+    let artist = api.artist_profile(&profile.id).unwrap();
+    for section in [
+        ArtistSection::Discography,
+        ArtistSection::Albums,
+        ArtistSection::Singles,
+        ArtistSection::AppearsOn,
+        ArtistSection::Tracks,
+    ] {
+        let page = api
+            .catalog(
+                &Location::Artist {
+                    artist: artist.clone(),
+                    section,
+                },
+                0,
+            )
+            .unwrap_or_else(|error| panic!("{section:?} failed: {error}"));
+        if matches!(section, ArtistSection::Discography | ArtistSection::Tracks) {
+            assert!(!page.items.is_empty(), "missing {section:?}");
+        }
+    }
 }

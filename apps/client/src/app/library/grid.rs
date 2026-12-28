@@ -244,10 +244,7 @@ fn card(
     dimensions: CardDimensions,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
-    let target = match item {
-        Item::Collection(c) if !c.id.is_empty() => Some(c.clone()),
-        _ => None,
-    };
+    let target = item.destination();
     v_flex()
         .id(SharedString::from(format!("library-card-{index}")))
         .role(if target.is_some() {
@@ -263,16 +260,26 @@ fn card(
         .overflow_hidden()
         .min_w_0()
         .gap_1()
-        .child(crate::app::artwork::render(
-            item.artwork_url(),
-            dimensions.artwork_edge,
-            cx,
-        ))
+        .child(super::artwork::thumbnail(item, dimensions.artwork_edge, cx))
         .child(media_label(item.title().to_owned(), cx).truncate())
         .child(
             media_label(
-                if client.library.navigation.location.is_overview() {
+                if matches!(item, Item::Artist(_)) {
+                    item.kind_label()
+                } else if client.library.navigation.location.is_overview() {
                     format!("{} / {}", item.kind_label(), item.subtitle())
+                } else if let Item::Collection(collection) = item
+                    && matches!(
+                        client.library.navigation.location.source(),
+                        Location::Artist { .. }
+                    )
+                    && let Some(year) = collection.release_year
+                {
+                    if collection.subtitle.is_empty() {
+                        year.to_string()
+                    } else {
+                        format!("{year} / {}", collection.subtitle)
+                    }
                 } else {
                     item.subtitle().to_owned()
                 },
@@ -299,12 +306,12 @@ fn card(
                     )
                     .child(song::controls(client, track, index, cx)),
             ),
-            Item::Collection(_) => card,
+            Item::Artist(_) | Item::Collection(_) => card,
         })
         .when_some(target, |card, target| {
             card.cursor_pointer()
                 .on_click(cx.listener(move |client, _, window, cx| {
-                    client.navigate_library(Location::Detail(target.clone()), window, cx)
+                    client.navigate_library(target.clone(), window, cx)
                 }))
         })
         .map(|row| {

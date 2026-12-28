@@ -10,7 +10,7 @@ In-list search includes items not yet rendered on screen. On the first search, R
 
 ## Explore Search
 
-Selecting **Explore** in the sidebar opens global Spotify search. The **All** tab displays top results across albums, playlists, and tracks together, and each category tab loads additional results for that type as you scroll.
+Selecting **Explore** in the sidebar opens global Spotify search. The **All** tab displays top results across [artists](artists.md), albums, playlists, and tracks together, and each category tab loads additional results for that type as you scroll.
 
 ## Input Behavior and Results
 

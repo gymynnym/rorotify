@@ -126,6 +126,8 @@ mod tests {
             id: id.into(),
             kind: CollectionKind::Album,
             title: id.into(),
+            artists: Default::default(),
+            release_year: None,
             subtitle: String::new(),
             description: None,
             public: None,
