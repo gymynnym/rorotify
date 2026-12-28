@@ -248,6 +248,10 @@ fn parse_page(value: &Value, location: &Location) -> Result<Page> {
     let total = value["total"].as_u64().unwrap_or(0) as usize;
     let next = offset.saturating_add(limit);
     Ok(Page {
+        multi_disc: location.is_album()
+            && items
+                .iter()
+                .any(|item| item["disc_number"].as_u64().is_some_and(|disc| disc > 1)),
         items: items
             .iter()
             .enumerate()
@@ -399,7 +403,7 @@ fn song(value: &Value, parent: Option<&Collection>, number: usize) -> Song {
         } else {
             number
         },
-        disc: value["disc_number"].as_u64().unwrap_or(1) as usize,
+        disc: value["disc_number"].as_u64().unwrap_or(1).max(1) as usize,
     }
 }
 

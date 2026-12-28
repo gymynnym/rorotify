@@ -210,6 +210,7 @@ library:
     search_no_results: "검색 결과가 없습니다."
     search_no_results_description: "다른 검색어나 탭으로 다시 찾아보세요."
   table:
+    disc: "디스크 %{number}"
     track_title: "곡명"
     name: "이름"
     artist_owner: "아티스트/소유자"

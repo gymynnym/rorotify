@@ -210,6 +210,7 @@ library:
     search_no_results: "No search results."
     search_no_results_description: "Try a different keyword or search tab."
   table:
+    disc: "Disc %{number}"
     track_title: "Title"
     name: "Name"
     artist_owner: "Artist / Owner"

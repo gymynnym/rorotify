@@ -7,7 +7,7 @@ use crate::{
     config::keybindings::Command,
     integration::catalog::{Item, Location, is_valid_library_uri},
 };
-use gpui::{Context, UniformListScrollHandle, Window};
+use gpui::{Context, ScrollStrategy, UniformListScrollHandle, Window};
 
 impl Library {
     pub(in crate::app) fn row_count(&self, section: Section, columns: usize) -> usize {
@@ -30,6 +30,24 @@ impl Library {
 
     pub(in crate::app) fn shelf_scroll(&self) -> &UniformListScrollHandle {
         &self.shelves[self.sidebar_tab.index()].scroll
+    }
+
+    pub(in crate::app) fn scroll_main_to(&self, index: usize, columns: usize) {
+        if self.page.multi_disc {
+            self.disc_scroll
+                .scroll_to_item(index, ScrollStrategy::Nearest);
+        } else {
+            self.rows_scroll
+                .scroll_to_item(index / columns, ScrollStrategy::Nearest);
+        }
+    }
+
+    pub(in crate::app) fn main_page_rows(&self, columns: usize) -> usize {
+        if self.page.multi_disc {
+            self.visible.len().saturating_sub(1).max(1)
+        } else {
+            crate::app::cursor::page_rows(&self.rows_scroll, self.row_count(Section::Main, columns))
+        }
     }
 
     pub(in crate::app) fn main_scroll(&self) -> &UniformListScrollHandle {

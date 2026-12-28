@@ -1,5 +1,8 @@
 use gpui::{AppContext, Context, Focusable, Window};
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{
+    VirtualListScrollHandle,
+    input::{InputEvent, InputState},
+};
 use rust_i18n::t;
 
 use super::{
@@ -70,6 +73,8 @@ impl Library {
                                             library.page = page;
                                             if !partial {
                                                 library.rows_scroll = Default::default();
+                                                library.disc_scroll =
+                                                    VirtualListScrollHandle::new();
                                                 library.visible = 0..0;
                                             }
                                         } else if let Err(error) = super::scrolling::append(
@@ -152,6 +157,7 @@ impl Library {
             shelf_connection,
             _shelf_events: shelf_task,
             rows_scroll: Default::default(),
+            disc_scroll: VirtualListScrollHandle::new(),
             grid_layout: None,
             visible: 0..0,
             connection,
@@ -220,6 +226,7 @@ impl Library {
         self.filter_progress = None;
         self.visible = 0..0;
         self.rows_scroll = Default::default();
+        self.disc_scroll = VirtualListScrollHandle::new();
         if self.showing_saved() {
             self.ensure_shelf(self.sidebar_tab);
             self.page = self.shelves[self.sidebar_tab.index()].page.clone();

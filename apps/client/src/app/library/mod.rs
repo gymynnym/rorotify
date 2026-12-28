@@ -3,6 +3,7 @@ mod actions;
 mod artist;
 mod artwork;
 mod controller;
+mod discs;
 mod grid;
 mod keyboard;
 mod layout;
@@ -77,6 +78,7 @@ pub(super) struct Library {
     shelf_connection: CatalogConnection,
     _shelf_events: Task<()>,
     rows_scroll: UniformListScrollHandle,
+    disc_scroll: gpui_kit::component::VirtualListScrollHandle,
     grid_layout: Option<grid::GridLayout>,
     visible: std::ops::Range<usize>,
     connection: CatalogConnection,

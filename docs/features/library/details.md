@@ -6,7 +6,11 @@ Selecting an album or playlist opens its detail view with cover art, title, arti
 
 ## Track Table and Pagination
 
-The table displays each track's album artwork, title, artist, and duration, with disc number, track number, and album name as secondary metadata. Removed tracks, local files, and inaccessible tracks are marked as unavailable while preserving original order and duplicate entries, and their action buttons are disabled.
+The table displays each track's album artwork, title, artist, and duration, with track number and album name as secondary metadata. Removed tracks, local files, and inaccessible tracks are marked as unavailable while preserving original order and duplicate entries, and their action buttons are disabled.
+
+Multi-disc albums display a regular-sized heading before the first track of each disc. The gap below the heading is smaller than the gap above it, and tracks are evenly spaced. A filtered list keeps the original disc numbers and shows headings only for discs with matching tracks. Single-disc albums, playlists, and global search results have no disc headings. Keyboard navigation skips headings, and queue actions preserve the track order.
+
+If the first page of an album contains only the first disc and more pages exist, Rorotify checks the last page for additional discs and caches it for scrolling. If that request fails, the first page remains available and headings appear when a later page confirms another disc.
 
 As you approach the end of the track list, the next page is fetched automatically and appended to the current list.
 

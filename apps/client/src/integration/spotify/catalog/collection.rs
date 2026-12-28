@@ -187,6 +187,7 @@ mod tests {
                     offset,
                     total: if offset == 0 { 2 } else { 3 },
                     next: (offset == 0).then_some(1),
+                    ..Default::default()
                 }),
                 || false
             )

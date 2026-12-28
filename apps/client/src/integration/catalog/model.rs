@@ -133,6 +133,10 @@ impl Location {
         )
     }
 
+    pub fn is_album(&self) -> bool {
+        matches!(self.source(), Self::Detail(collection) if collection.kind == CollectionKind::Album)
+    }
+
     pub fn is_tracks(&self) -> bool {
         matches!(
             self.source(),
@@ -150,6 +154,7 @@ impl Location {
     }
 }
 
+#[cfg_attr(test, derive(Default))]
 #[derive(Clone, Debug)]
 pub struct Song {
     pub artists: Arc<[Artist]>,
@@ -221,6 +226,7 @@ impl Item {
 
 #[derive(Clone, Default, Debug)]
 pub struct Page {
+    pub multi_disc: bool,
     pub items: Vec<Item>,
     pub offset: usize,
     pub total: usize,

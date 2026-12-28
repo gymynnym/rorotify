@@ -34,6 +34,7 @@ fn album_tracks_inherit_parent_metadata_and_preserve_disc_numbers() {
     assert_eq!(song.track.album, parent.title);
     assert_eq!(song.track.album_id, Some(parent.id));
     assert_eq!(song.track.artwork_url, parent.artwork_url);
+    assert!(page.multi_disc);
     assert_eq!(song.disc, 2);
     assert_eq!(song.number, 1);
     assert!(!song.unavailable);
@@ -45,6 +46,7 @@ fn playlist_items_preserve_duplicates_unavailable_rows_and_server_pagination() {
     parent.kind = CollectionKind::Playlist;
     let value = json!({"items":[{"item":track()},{"track":track()},{"item":null},{"item":{"name":"Local song", "is_local":true}}],"offset":50,"limit":50,"total":110,"next":"https://api.spotify.com/v1/playlists/example/items?offset=100"});
     let page = parse_page(&value, &Location::Detail(parent)).unwrap();
+    assert!(!page.multi_disc);
     assert_eq!(page.items.len(), 4);
     assert_eq!(page.offset, 50);
     assert_eq!(page.next, Some(100));

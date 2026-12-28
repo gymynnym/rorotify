@@ -311,6 +311,7 @@ mod tests {
             offset: 0,
             total: 120,
             next: Some(90),
+            ..Default::default()
         }
     }
 
@@ -576,6 +577,7 @@ mod tests {
             offset: 0,
             total: 1,
             next: None,
+            ..Default::default()
         };
         history.visit(Location::Detail(playlist.clone()));
         history.save_list(
@@ -632,6 +634,7 @@ mod tests {
             offset: 0,
             total: 2,
             next: None,
+            ..Default::default()
         };
         history.visit(Location::Detail(playlist.clone()));
         history.save_list(

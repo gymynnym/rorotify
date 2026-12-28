@@ -473,6 +473,7 @@ mod tests {
             offset,
             total,
             next: (end < total).then_some(end),
+            ..Default::default()
         }
     }
 

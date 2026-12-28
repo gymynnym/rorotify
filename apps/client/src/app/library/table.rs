@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use rust_i18n::t;
 
-use super::{Library, playlist::PlaylistDrag, song};
+use super::{Library, discs, playlist::PlaylistDrag, scrolling::Viewport, song};
 use crate::{
     app::Client,
     integration::catalog::{Item, Location},
@@ -112,51 +112,106 @@ pub(super) fn render(library: &Library, width: f32, cx: &mut Context<Client>) ->
                     header.child(div().w(ui_size(song::ACTION_WIDTH)).flex_shrink_0())
                 }),
         )
-        .child(
-            div().flex_1().min_h_0().child(
-                uniform_list(
-                    "library-table",
-                    usize::from(library.main_has_liked_songs()) + library.page.items.len(),
-                    cx.processor(move |client, range: std::ops::Range<usize>, _, cx| {
-                        let pinned = client.library.main_has_liked_songs();
-                        let offset = usize::from(pinned);
-                        let rows: Vec<_> = range
-                            .filter_map(|index| {
-                                if pinned && index == 0 {
-                                    Some(None)
-                                } else {
-                                    client
-                                        .library
-                                        .page
-                                        .items
-                                        .get(index - offset)
-                                        .cloned()
-                                        .map(|item| Some((index, item)))
-                                }
-                            })
-                            .collect();
-                        let owner = client.playback.user_name();
-                        let reorderable_playlist = client
-                            .library
-                            .editable_playlist(client.playback.user_id())
-                            .is_some_and(|playlist| !client.library.playlist_busy(&playlist.id));
-                        rows.iter()
-                            .map(|entry| match entry {
-                                None => liked_songs_row(&client.cursor, &owner, columns, cx)
+        .child(div().flex_1().min_h_0().child(if library.page.multi_disc {
+            disc_tracks(library, columns, cx).into_any_element()
+        } else {
+            uniform_list(
+                "library-table",
+                library.row_count(crate::app::cursor::Section::Main, 1),
+                cx.processor(move |client, range: std::ops::Range<usize>, _, cx| {
+                    let library = &client.library;
+                    let pinned = library.main_has_liked_songs();
+                    let reorderable_playlist = library
+                        .editable_playlist(client.playback.user_id())
+                        .is_some_and(|playlist| !library.playlist_busy(&playlist.id));
+                    range
+                        .filter_map(|index| {
+                            if pinned && index == 0 {
+                                return Some(
+                                    liked_songs_row(
+                                        &client.cursor,
+                                        &client.playback.user_name(),
+                                        columns,
+                                        cx,
+                                    )
                                     .into_any_element(),
-                                Some((index, item)) => {
-                                    row(client, item, *index, reorderable_playlist, columns, cx)
-                                        .into_any_element()
-                                }
-                            })
-                            .collect::<Vec<_>>()
-                    }),
-                )
-                .with_decoration(super::scrolling::Viewport::main(cx, 1))
-                .track_scroll(&library.rows_scroll)
-                .w_full()
-                .h_full(),
-            ),
+                                );
+                            }
+                            let item = library.page.items.get(index - usize::from(pinned))?;
+                            Some(
+                                row(client, item, index, reorderable_playlist, columns, cx)
+                                    .into_any_element(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .with_decoration(Viewport::main(cx, 1))
+            .track_scroll(&library.rows_scroll)
+            .w_full()
+            .h_full()
+            .into_any_element()
+        }))
+}
+
+fn disc_tracks(
+    library: &Library,
+    columns: Columns,
+    cx: &mut Context<Client>,
+) -> impl IntoElement + use<> {
+    let rem = cx.theme().font_size;
+    let sizes = (0..library.page.items.len())
+        .map(|index| {
+            let height = ui_size(discs::row_height(&library.page, index)).to_pixels(rem);
+            gpui::size(gpui::px(0.), height)
+        })
+        .collect();
+    gpui_kit::component::v_virtual_list(
+        cx.entity(),
+        "album-disc-tracks",
+        std::rc::Rc::new(sizes),
+        move |client, range, _, cx| {
+            range
+                .clone()
+                .map(|index| {
+                    let page = &client.library.page;
+                    v_flex()
+                        .w_full()
+                        .relative()
+                        .when_some(discs::heading(page, index), |group, disc| {
+                            group.child(disc_heading(index, disc))
+                        })
+                        .child(row(client, &page.items[index], index, false, columns, cx))
+                        .when(index == range.start, |group| {
+                            let viewport = Viewport::main(cx, 1);
+                            let visible = range.clone();
+                            group.child(
+                                gpui::canvas(
+                                    move |_, _, cx| viewport.observe(visible, cx),
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
+                        })
+                })
+                .collect()
+        },
+    )
+    .track_scroll(&library.disc_scroll)
+}
+
+fn disc_heading(position: usize, disc: usize) -> Div {
+    h_flex()
+        .w_full()
+        .h(ui_size(discs::HEADING_HEIGHT))
+        .pt(ui_size(discs::TRACK_HEIGHT - discs::HEADING_HEIGHT))
+        .px_3()
+        .child(
+            Label::new(t!("library.table.disc", number = disc).into_owned())
+                .id(("disc-heading", position))
+                .text_base()
+                .font_weight(gpui::FontWeight::MEDIUM),
         )
 }
 
@@ -286,7 +341,7 @@ fn row(
             let detail = if s.unavailable {
                 t!("common.unavailable").into_owned()
             } else {
-                format!("{}:{} / {}", s.disc, s.number, s.track.album)
+                format!("{} / {}", s.number, s.track.album)
             };
             (
                 detail,
@@ -323,7 +378,7 @@ fn row(
         .min_w_0()
         .overflow_hidden()
         .px_3()
-        .h(ui_size(52.))
+        .h(ui_size(discs::TRACK_HEIGHT))
         .gap_2()
         .child(super::artwork::thumbnail(item, 30., cx))
         .child(

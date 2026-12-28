@@ -32,11 +32,27 @@ impl CatalogCache {
             if let Some(page) = self.pages.get(&offset) {
                 return Ok(page.clone());
             }
-            let page = fetch(source, offset)?;
+            let mut page = fetch(source, offset)?;
+            if offset == 0
+                && source.is_album()
+                && !page.multi_disc
+                && let Some(size) = page.next.filter(|size| *size > 0 && *size < page.total)
+                && !cancelled()
+            {
+                let last = (page.total - 1) / size * size;
+                if let Ok(tail) = fetch(source, last)
+                    && tail.offset == last
+                    && tail.total == page.total
+                {
+                    page.multi_disc = tail.multi_disc;
+                    self.pages.insert(last, tail);
+                }
+            }
             self.pages.insert(offset, page.clone());
             return Ok(page);
         }
 
+        let mut multi_disc = false;
         let mut start = 0;
         let mut total = None;
         let limit = if source.is_tracks() { 50 } else { 30 };
@@ -57,6 +73,7 @@ impl CatalogCache {
                 t!("integration.catalog.list_changed")
             );
             total = Some(page.total);
+            multi_disc |= page.multi_disc;
             matches.extend(
                 page.items
                     .iter()
@@ -73,6 +90,7 @@ impl CatalogCache {
             if !self.pages.contains_key(&next) {
                 progress(
                     Page {
+                        multi_disc,
                         items: self.results(&matches, offset, limit),
                         offset,
                         total: matches.len(),
@@ -87,6 +105,7 @@ impl CatalogCache {
         let total = matches.len();
         let offset = offset.min(total.saturating_sub(1) / limit * limit);
         Ok(Page {
+            multi_disc,
             items: self.results(&matches, offset, limit),
             offset,
             total,
@@ -140,14 +159,14 @@ mod tests {
             offset: start,
             total: 4,
             next: (start == 0).then_some(2),
+            ..Default::default()
         }
     }
 
-    #[test]
-    fn local_search_reuses_pages_and_preserves_track_numbers() {
-        let source = Location::Detail(Collection {
+    fn detail(kind: CollectionKind) -> Location {
+        Location::Detail(Collection {
             id: "id".into(),
-            kind: CollectionKind::Playlist,
+            kind,
             title: "List".into(),
             artists: Default::default(),
             release_year: None,
@@ -159,7 +178,96 @@ mod tests {
             owner_id: None,
             collaborative: false,
             snapshot_id: None,
-        });
+        })
+    }
+
+    #[test]
+    fn long_albums_reuse_the_last_page_to_identify_multiple_discs_before_scrolling() {
+        let source = detail(CollectionKind::Album);
+        let mut cache = CatalogCache::default();
+        let mut offsets = Vec::new();
+        let first = cache
+            .load(
+                &source,
+                0,
+                false,
+                |_, offset| {
+                    offsets.push(offset);
+                    let mut result = page(offset);
+                    result.multi_disc = offset == 2;
+                    Ok(result)
+                },
+                || false,
+                |_, _, _| {},
+            )
+            .unwrap();
+        assert_eq!(offsets, [0, 2]);
+        assert!(first.multi_disc);
+        let last = cache
+            .load(
+                &source,
+                2,
+                false,
+                |_, _| panic!("tail was already fetched"),
+                || false,
+                |_, _, _| {},
+            )
+            .unwrap();
+        assert_eq!(last.offset, 2);
+        let filtered = cache
+            .load(
+                &Location::Filter {
+                    source: Box::new(source),
+                    query: "Track 0".into(),
+                },
+                0,
+                false,
+                |_, _| panic!("expected cached results"),
+                || false,
+                |_, _, _| {},
+            )
+            .unwrap();
+        assert!(filtered.multi_disc);
+        assert_eq!(filtered.items.len(), 1);
+    }
+
+    #[test]
+    fn a_failed_disc_probe_preserves_the_first_page_and_allows_retry() {
+        let source = detail(CollectionKind::Album);
+        let mut cache = CatalogCache::default();
+        let first = cache
+            .load(
+                &source,
+                0,
+                false,
+                |_, offset| {
+                    if offset != 0 {
+                        anyhow::bail!("offline")
+                    }
+                    Ok(page(0))
+                },
+                || false,
+                |_, _, _| {},
+            )
+            .unwrap();
+        assert_eq!(first.next, Some(2));
+        assert!(!first.multi_disc);
+        let tail = cache
+            .load(
+                &source,
+                2,
+                false,
+                |_, offset| Ok(page(offset)),
+                || false,
+                |_, _, _| {},
+            )
+            .unwrap();
+        assert_eq!(tail.offset, 2);
+    }
+
+    #[test]
+    fn local_search_reuses_pages_and_preserves_track_numbers() {
+        let source = detail(CollectionKind::Playlist);
         let mut cache = CatalogCache::default();
         cache
             .load(

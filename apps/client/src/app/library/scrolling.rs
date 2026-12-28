@@ -19,6 +19,7 @@ pub(super) fn append(current: &mut Page, page: Page, requested: usize) -> Result
     if page.offset != requested {
         return Err(t!("library.error.page_mismatch").into_owned());
     }
+    current.multi_disc |= page.multi_disc;
     current.items.extend(page.items);
     current.total = page.total;
     current.next = page.next;
@@ -64,6 +65,13 @@ impl UniformListDecoration for Viewport {
         _: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        self.observe(rows, cx);
+        gpui::Empty.into_any_element()
+    }
+}
+
+impl Viewport {
+    pub(super) fn observe(&self, rows: Range<usize>, cx: &mut App) {
         let raw_visible = rows.start * self.columns..rows.end * self.columns;
         let _ = self.client.update(cx, |client, cx| {
             let library = &mut client.library;
@@ -112,7 +120,6 @@ impl UniformListDecoration for Viewport {
                 });
             });
         });
-        gpui::Empty.into_any_element()
     }
 }
 

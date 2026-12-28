@@ -131,12 +131,14 @@ impl Client {
 
     fn select_target(&mut self, target: Target, window: &Window) {
         self.cursor.remember(target);
-        let (scroll, index) = match target {
-            Target::Item(index) => (self.library.main_scroll(), index / self.columns(window)),
-            Target::Saved(index) => (self.library.shelf_scroll(), index),
-            _ => return,
-        };
-        scroll.scroll_to_item(index, ScrollStrategy::Nearest);
+        match target {
+            Target::Item(index) => self.library.scroll_main_to(index, self.columns(window)),
+            Target::Saved(index) => self
+                .library
+                .shelf_scroll()
+                .scroll_to_item(index, ScrollStrategy::Nearest),
+            _ => {}
+        }
     }
 
     pub(in crate::app) fn move_cursor(
@@ -170,13 +172,7 @@ impl Client {
         let (columns, rows) = match current {
             Target::Item(_) => {
                 let columns = self.columns(window);
-                (
-                    columns,
-                    page_rows(
-                        self.library.main_scroll(),
-                        self.library.row_count(section, columns),
-                    ),
-                )
+                (columns, self.library.main_page_rows(columns))
             }
             Target::Saved(_) => (
                 1,
