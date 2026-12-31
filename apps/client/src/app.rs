@@ -79,6 +79,7 @@ pub struct Client {
     _links: gpui::Task<()>,
     library_region: Entity<layout::LibraryPanel>,
     player_region: Entity<playback::regions::Player>,
+    queue_search: Option<playback::QueueSearch>,
     queue_region: Entity<playback::regions::QueuePanel>,
     os_media: std::cell::RefCell<Option<crate::integration::os_media::OsMediaControls>>,
     _os_media_events: Option<gpui::Task<()>>,
@@ -226,6 +227,7 @@ impl Client {
             _links: links,
             library_region,
             player_region,
+            queue_search: None,
             queue_region,
             os_media: std::cell::RefCell::new(None),
             _os_media_events: None,
@@ -284,7 +286,10 @@ impl Client {
 
     pub(in crate::app) fn reconnect_spotify(&mut self, cx: &mut Context<Self>) {
         self.auth_error = None;
+        self.cancel_library_collection(cx);
         self.playback = Playback::new(&self.config.value.playback, cx);
+        self.queue_search = None;
+        self.cursor.dismiss(None);
         self.library.reload_after_auth(cx);
         cx.notify();
     }

@@ -27,7 +27,10 @@ impl Client {
             return;
         }
         if self.overlay != Overlay::None || !self.focus.is_focused(window) {
-            if self.overlay == Overlay::None && self.library.search_focused(window, cx) {
+            if self.overlay == Overlay::None && self.queue_search_focused(window, cx) {
+                self.focus.focus(window, cx);
+                self.focus_section(Section::Queue, window, cx);
+            } else if self.overlay == Overlay::None && self.library.search_focused(window, cx) {
                 self.focus.focus(window, cx);
                 self.focus_section(Section::Main, window, cx);
             } else {
@@ -82,7 +85,10 @@ impl Client {
             return;
         }
         if !self.focus.is_focused(window) {
-            if self.library.search_focused(window, cx) && key.key == "escape" {
+            if self.queue_search_focused(window, cx) && key.key == "escape" {
+                self.close_queue_search(window, cx);
+                cx.stop_propagation();
+            } else if self.library.search_focused(window, cx) && key.key == "escape" {
                 self.focus.focus(window, cx);
                 self.focus_section(Section::Main, window, cx);
                 cx.stop_propagation();
@@ -104,7 +110,13 @@ impl Client {
         let current = self.cursor.current();
         let moving = self.cursor.moving.is_some() || self.library.playlist_moving();
         let scopes = scopes(section, current, moving);
-        let Some((scope, command)) = self.bindings.lookup(key, scopes) else {
+        let queue_command =
+            (section == Section::Queue && !moving && !matches!(current, Some(Target::Entry(_))))
+                .then(|| self.bindings.lookup(key, &[Scope::Queue]))
+                .flatten()
+                .filter(|(_, command)| *command == Undo);
+        let Some((scope, command)) = queue_command.or_else(|| self.bindings.lookup(key, scopes))
+        else {
             return;
         };
         cx.stop_propagation();
@@ -134,6 +146,15 @@ impl Client {
         if self.library.playlist_moving() {
             self.playlist_move_key(command, cx);
             return;
+        }
+        if self.cursor.visual.is_some()
+            && !matches!(scope, Scope::Queue | Scope::Library | Scope::Cursor)
+        {
+            self.cursor.visual = None;
+            cx.notify();
+            if command == Cancel {
+                return;
+            }
         }
         match scope {
             Scope::Queue => self.queue_key(command, cx),
@@ -165,12 +186,16 @@ impl Client {
                     cx.notify();
                 }
                 TogglePlayback => self.player_key(command, window, cx),
+                Cancel if section == Section::Queue && self.queue_search.is_some() => {
+                    self.close_queue_search(window, cx)
+                }
                 Cancel => {
                     self.cursor.active = None;
                     cx.notify();
                 }
                 ZoomIn | ZoomOut => self.step_zoom(command == ZoomIn, window, cx),
                 OpenSettings => self.open_settings(window, cx),
+                Search if section == Section::Queue => self.open_queue_search(window, cx),
                 Search => self.open_library_search(window, cx),
                 Back | Forward => self.library_history(command == Forward, window, cx),
                 _ => unreachable!(),

@@ -12,6 +12,8 @@ Members send control requests to the host. The host verifies the authenticated s
 
 The host computes shuffle order and distributes the resulting sequence of item IDs; clients never run independent random shuffles locally. Manual reordering disables shuffle, matching local queue behavior. Removal, reordering, and shuffling operate on upcoming items and never arbitrarily remove the currently playing item.
 
+The host processes a range removal or move as one request. If the requested IDs no longer form a contiguous range in the same order among upcoming tracks, the host rejects the entire request.
+
 ## Versions and Identifiers
 
 | Value | Meaning |

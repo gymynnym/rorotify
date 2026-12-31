@@ -134,6 +134,7 @@ library:
   close_search: "検索を閉じる"
   track_actions: "曲のその他の操作"
   play_now: "今すぐ再生"
+  enqueue_next: "次に再生"
   enqueue: "キューに追加"
   like_track: "お気に入りに追加"
   unlike_track: "お気に入りから削除"
@@ -252,6 +253,8 @@ playback:
     loading: "デバイスを読み込み中…"
     none_available: "利用可能なデバイスがありません。"
   queue:
+    search: "キューを検索"
+    visual: "範囲選択"
     local: "ローカル"
     clear_all: "待機中の曲をすべて削除"
     empty: "待機中の曲はありません。"

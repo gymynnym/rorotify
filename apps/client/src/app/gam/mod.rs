@@ -140,6 +140,7 @@ impl Client {
                 },
             );
             self.playback.enter_gam(connection.sender())?;
+            self.cancel_library_collection(cx);
             self.gam.connection = Some(connection);
             self.gam.error = None;
             self.gam.revision = None;
@@ -253,6 +254,7 @@ impl Client {
             previous.remove_asset(cx);
         }
         self.gam.revision = None;
+        self.cancel_library_collection(cx);
         self.playback.leave_gam();
     }
 

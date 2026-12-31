@@ -7,11 +7,17 @@ Rorotify manages the playback queue independently and never queries or imports e
 ## Queue Operations
 
 - Each entry receives a unique ID so adding the same track multiple times handles each occurrence as a separate entry.
-- Play tracks immediately or append them to the end of the queue from library track lists and track search results. Play now preserves existing upcoming tracks, playing an entire album or playlist replaces the queue, and adding all appends to the end of the existing queue. See [Track List Details](../library/details.md).
+- Play tracks immediately, queue them next or append them to the end of the queue from library track lists and track search results. Play now preserves existing upcoming tracks, playing an entire album or playlist replaces the queue, and adding all appends to the end of the existing queue. See [Track List Details](../library/details.md).
 - Double-clicking an entry starts playback from that track.
 - Remove upcoming entries or reorder them via drag and drop (dropping at the end moves the entry to the last position), or use the [keyboard cursor](../settings/keybindings.md) to pick a destination and confirm or cancel the move.
 - Manual reordering turns off shuffle and applies the new order.
 - Clear all keeps the currently selected track and removes the remaining entries.
+- [Range selection](../settings/keybindings.md#queue-and-playback) preserves display order. If the upcoming list changes during selection, Rorotify cancels the selection.
+- Undo restores recent local additions, removals, moves, clears and shuffle changes one edit at a time. Each batch counts as one edit. Undo preserves playback and repeat mode. The history stays in memory and resets when the current entry changes, including when an external device advances to the next queued track. Gam does not support undo.
+
+## Queue Search
+
+Open the search field from the queue header or use the [search shortcut](../settings/keybindings.md#queue-and-playback). Search matches the current and upcoming tracks by title, artist or album, ignoring case. The cursor jumps to the first match and the counter shows the current match and total. If nothing matches, the search field keeps focus when you press `Enter`. Search keeps the entire queue visible and never changes playback or order. Gam searches stay on this device.
 
 ## Display and Sidebar Layout
 

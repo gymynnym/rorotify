@@ -134,6 +134,7 @@ library:
   close_search: "목록 검색 닫기"
   track_actions: "곡 더보기"
   play_now: "지금 재생"
+  enqueue_next: "다음 곡으로 재생"
   enqueue: "대기열에 추가"
   like_track: "좋아요 표시"
   unlike_track: "좋아요 취소"
@@ -252,6 +253,8 @@ playback:
     loading: "기기 목록 불러오는 중…"
     none_available: "사용 가능한 기기가 없습니다."
   queue:
+    search: "대기열 검색"
+    visual: "범위 선택"
     local: "로컬"
     clear_all: "대기 중인 곡 모두 삭제"
     empty: "대기 중인 곡이 없습니다."

@@ -6,9 +6,9 @@ The host holds all shared control permissions as well as permission management o
 
 | Permission | Allowed Action |
 | --- | --- |
-| `queue.add` | Add individual tracks and track lists to the queue |
-| `queue.remove` | Remove an upcoming track or clear all upcoming tracks |
-| `queue.reorder` | Reorder upcoming tracks |
+| `queue.add` | Insert tracks or lists after the current track or append them to the queue |
+| `queue.remove` | Remove an upcoming track, a range or all upcoming tracks |
+| `queue.reorder` | Move upcoming tracks individually or as a block |
 | `queue.shuffle` | Enable and disable shuffle |
 | `playback.play` | Start or resume playback of the current item |
 | `playback.pause` | Pause playback |

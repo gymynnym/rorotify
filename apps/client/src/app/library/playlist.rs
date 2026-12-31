@@ -502,6 +502,7 @@ impl Client {
                 Location::Detail(collection) if collection.id == backup.playlist_id
             )
         {
+            self.cursor.cancel_song_selection();
             self.library.page.items = backup.items;
             self.library.page.total = backup.total;
         }

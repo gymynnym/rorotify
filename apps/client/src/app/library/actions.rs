@@ -25,6 +25,7 @@ pub(in crate::app) enum ActionNotice {
 pub(super) enum QueueAction {
     Play,
     Enqueue,
+    EnqueueNext,
 }
 
 pub(super) struct PendingCollection {
@@ -54,8 +55,10 @@ impl Client {
     }
 
     pub(in crate::app) fn cancel_library_collection(&mut self, cx: &mut Context<Self>) {
+        if self.library.collection_action.take().is_none() {
+            return;
+        }
         self.library.connection.cancel_collection();
-        self.library.collection_action = None;
         self.set_library_notice(
             ActionNotice::Info(t!("library.error.load_cancelled").into_owned()),
             true,
@@ -71,42 +74,66 @@ impl Client {
         cx.notify();
     }
 
+    pub(super) fn enqueue_selection(
+        &mut self,
+        tracks: Vec<rorotify_core::Track>,
+        next: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.library.action_notice = None;
+        self.library.action_notice_timer = None;
+        let result = if next {
+            self.playback.enqueue_next(tracks)
+        } else {
+            self.playback.enqueue_tracks(tracks)
+        };
+        match result {
+            Ok(count) => {
+                self.cursor.cancel_song_selection();
+                self.library.action_error = None;
+                if !self.playback.gam_active() {
+                    let message = if count == 1 {
+                        t!("library.enqueued_track")
+                    } else {
+                        t!("library.enqueued_tracks", count = count)
+                    };
+                    self.set_library_notice(ActionNotice::Success(message.into_owned()), true, cx);
+                }
+            }
+            Err(error) => self.library.action_error = Some(error.to_string()),
+        }
+        cx.notify();
+    }
+
     pub(super) fn library_song(
         &mut self,
         song: &Song,
         action: QueueAction,
         cx: &mut Context<Self>,
     ) {
-        let permitted = match action {
-            QueueAction::Play => self.playback.play_now_available(),
-            QueueAction::Enqueue => self.playback.queue_available(),
-        };
-        if !permitted || song.unavailable || self.library.collection_action.is_some() {
+        if song.unavailable || self.library.collection_action.is_some() {
             return;
         }
-        self.library.action_notice = None;
-        self.library.action_notice_timer = None;
-        let result = match action {
-            QueueAction::Play => self.playback.play_track(song.track.clone()),
-            QueueAction::Enqueue => self
-                .playback
-                .enqueue_tracks(vec![song.track.clone()])
-                .map(|_| ()),
-        };
-        match result {
-            Ok(()) => {
-                self.library.action_error = None;
-                if matches!(action, QueueAction::Enqueue) {
-                    self.set_library_notice(
-                        ActionNotice::Success(t!("library.enqueued_track").into_owned()),
-                        true,
-                        cx,
-                    );
-                }
+        match action {
+            QueueAction::Play if self.playback.play_now_available() => {
+                self.library.action_notice = None;
+                self.library.action_notice_timer = None;
+                self.library.action_error = self
+                    .playback
+                    .play_track(song.track.clone())
+                    .err()
+                    .map(|error| error.to_string());
+                cx.notify();
             }
-            Err(error) => self.library.action_error = Some(error.to_string()),
+            QueueAction::Enqueue | QueueAction::EnqueueNext if self.playback.queue_available() => {
+                self.enqueue_selection(
+                    vec![song.track.clone()],
+                    matches!(action, QueueAction::EnqueueNext),
+                    cx,
+                );
+            }
+            _ => {}
         }
-        cx.notify();
     }
 
     pub(super) fn library_collection(
@@ -170,6 +197,7 @@ impl Client {
             let result = match pending.action {
                 QueueAction::Play => self.playback.play_tracks(batch.tracks).map(|()| 0),
                 QueueAction::Enqueue => self.playback.enqueue_tracks(batch.tracks),
+                QueueAction::EnqueueNext => self.playback.enqueue_next(batch.tracks),
             };
             result
                 .map(|added| {
@@ -181,7 +209,7 @@ impl Client {
                             ),
                             false,
                         ))
-                    } else if matches!(pending.action, QueueAction::Enqueue) && added > 0 {
+                    } else if added > 0 && !self.playback.gam_active() {
                         Some((
                             ActionNotice::Success(
                                 t!("library.enqueued_tracks", count = added).into_owned(),

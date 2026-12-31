@@ -298,6 +298,7 @@ impl Client {
     }
 
     fn load_library_location(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.cursor.cancel_song_selection();
         if !self.library.pending_page() && self.library.filter_progress.is_none() {
             let layout = self.list_layout(window);
             let library = &mut self.library;

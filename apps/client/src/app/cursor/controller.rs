@@ -184,6 +184,11 @@ impl Client {
             _ => (1, 1),
         };
         if let Some(target) = advance(&targets, current, command, columns, rows) {
+            if self.cursor.song_span().is_some()
+                && !matches!(target, Target::Item(index) if self.library.song_at(index).is_some())
+            {
+                return;
+            }
             self.select_target(target, window);
             cx.notify();
         }

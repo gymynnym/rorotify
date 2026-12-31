@@ -70,6 +70,13 @@ impl Render for Client {
         self.sync_preferences(cx);
         self.validate_playlist_move();
         self.reconcile_cursor(window);
+        if let Some(super::cursor::Visual::Songs(anchor)) = self.cursor.visual
+            && (self.overlay != Overlay::None
+                || self.cursor.song_span().is_none()
+                || self.library.song_at(anchor).is_none())
+        {
+            self.cursor.visual = None;
+        }
         self.notify_queue_cursor(cx);
         let song_menu = self.render_song_menu(window, cx);
         let playlist_picker = (self.overlay == Overlay::None)

@@ -353,3 +353,72 @@ fn replacing_a_queue_preserves_modes_and_ids_and_rejects_invalid_batches() {
     assert_eq!(pending(&queue), "ed");
     queue.validate().unwrap();
 }
+
+#[test]
+fn enqueue_next_preserves_playback_and_restores_insertion_order_after_shuffle() {
+    let mut list = queue("abc");
+    list.enqueue_next(vec![track('d'), track('a')]).unwrap();
+    assert!(list.current().is_none());
+    assert_eq!(pending(&list), "daabc");
+    let current = list.start().unwrap();
+    list.set_shuffle_with(true, &mut StdRng::seed_from_u64(9));
+    let rest = pending(&list);
+    let before = list.clone();
+    assert!(
+        list.enqueue_next(vec![track('e'), Track::default()])
+            .is_err()
+    );
+    assert_eq!(list, before);
+    list.enqueue_next(vec![track('e'), track('f')]).unwrap();
+    assert_eq!(list.current(), Some(&current));
+    assert!(list.shuffled());
+    assert_eq!(pending(&list), format!("ef{rest}"));
+    list.set_shuffle(false);
+    assert_eq!(pending(&list), "efaabc");
+    list.validate().unwrap();
+}
+
+#[test]
+fn block_edits_require_exact_upcoming_entries_and_apply_once() {
+    let mut list = queue("abcbd");
+    list.start();
+    let before = list.clone();
+    for ids in [&[][..], &[0, 1], &[1, 3], &[3, 2], &[2, 2], &[3, 99]] {
+        assert!(!list.remove_block(ids));
+        assert!(!list.move_block(ids, None));
+    }
+    for target in [0, 1, 2, 3, 99] {
+        assert!(!list.move_block(&[1, 2], Some(target)));
+    }
+    assert_eq!(list, before);
+    assert!(list.move_block(&[1, 2], None));
+    assert_eq!(list.pending_ids(), [3, 4, 1, 2]);
+    assert!(list.move_block(&[1, 2], Some(3)));
+    assert_eq!(list.pending_ids(), [1, 2, 3, 4]);
+    assert!(list.remove_block(&[2, 3]));
+    assert_eq!(list.pending_ids(), [1, 4]);
+    assert_eq!(pending(&list), "bd");
+    assert_eq!(list.current(), before.current());
+    list.validate().unwrap();
+}
+
+#[test]
+fn undo_preserves_current_metadata_modes_and_unique_ids() {
+    let mut list = queue("abc");
+    list.start();
+    let before = list.clone();
+    let id = list.push(track('d')).unwrap();
+    list.update_current(&Track {
+        title: "Updated".into(),
+        ..track('a')
+    });
+    list.set_repeat(RepeatMode::Track);
+    assert!(list.undo_edit(before.clone()));
+    assert_eq!(list.current().unwrap().track.title, "Updated");
+    assert_eq!(list.repeat(), RepeatMode::Track);
+    assert!(list.push(track('e')).unwrap() > id);
+    list.advance(false);
+    assert!(!list.undo_edit(before));
+    assert_eq!(pending(&list), "ce");
+    list.validate().unwrap();
+}

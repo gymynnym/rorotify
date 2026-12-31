@@ -321,6 +321,9 @@ impl Client {
                                     !matches!(item, Item::Song(song) if song.track.uri == uri)
                                 });
                                 let removed = before.saturating_sub(self.library.page.items.len());
+                                if removed > 0 {
+                                    self.cursor.cancel_song_selection();
+                                }
                                 self.library.page.total =
                                     self.library.page.total.saturating_sub(removed);
                             }

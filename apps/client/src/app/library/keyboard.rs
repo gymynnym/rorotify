@@ -2,7 +2,7 @@ use super::{Library, LibraryTab, actions::QueueAction, layout::grid_dimensions};
 use crate::{
     app::{
         Client,
-        cursor::{Section, Target},
+        cursor::{Section, Target, Visual},
     },
     config::keybindings::Command,
     integration::catalog::{Item, Location, is_valid_library_uri},
@@ -102,9 +102,32 @@ impl Client {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Target::Item(index) = target {
+            if command == Command::Visual && self.library.song_at(index).is_some() {
+                self.cursor.visual = self.cursor.visual.is_none().then_some(Visual::Songs(index));
+                cx.notify();
+                return;
+            }
+            if let Some(range) = self.cursor.song_span() {
+                if matches!(command, Command::Enqueue | Command::EnqueueNext)
+                    && self.playback.queue_available()
+                    && self.library.collection_action.is_none()
+                {
+                    let tracks = range
+                        .filter_map(|index| self.library.song_at(index))
+                        .map(|song| song.track.clone())
+                        .collect();
+                    self.enqueue_selection(tracks, command == Command::EnqueueNext, cx);
+                }
+                return;
+            }
+        }
         match command {
-            Command::Play => self.library_target(target, false, window, cx),
-            Command::Enqueue => self.library_target(target, true, window, cx),
+            Command::Play => self.library_target(target, QueueAction::Play, window, cx),
+            Command::Enqueue => self.library_target(target, QueueAction::Enqueue, window, cx),
+            Command::EnqueueNext => {
+                self.library_target(target, QueueAction::EnqueueNext, window, cx)
+            }
             Command::Remove => {
                 if let Target::Item(index) = target
                     && !self.library.pending_page()
@@ -135,16 +158,17 @@ impl Client {
         }
     }
 
-    pub(in crate::app) fn library_target(
+    pub(super) fn library_target(
         &mut self,
         target: Target,
-        enqueue: bool,
+        action: QueueAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if matches!(target, Target::Item(_)) && self.library.pending_page() {
             return;
         }
+        let enqueue = !matches!(action, QueueAction::Play);
         let hit_liked = (matches!(target, Target::Saved(0))
             && self.library.sidebar_has_liked_songs())
             || (matches!(target, Target::Item(0)) && self.library.main_has_liked_songs());
@@ -153,7 +177,7 @@ impl Client {
                 self.navigate_library(Location::LikedSongs, window, cx);
                 self.cursor.remember(Target::Item(0));
             } else if self.playback.queue_available() {
-                self.library_liked_songs(QueueAction::Enqueue, cx);
+                self.library_liked_songs(action, cx);
             }
             return;
         }
@@ -175,11 +199,6 @@ impl Client {
                     .and_then(|i| self.library.page.items.get(i).cloned())
             }
             _ => None,
-        };
-        let action = if enqueue {
-            QueueAction::Enqueue
-        } else {
-            QueueAction::Play
         };
         if !enqueue && let Some(destination) = item.as_ref().and_then(Item::destination) {
             self.navigate_library(destination, window, cx);

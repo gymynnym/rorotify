@@ -88,6 +88,16 @@ pub enum Action {
     Append {
         tracks: Vec<Track>,
     },
+    EnqueueNext {
+        tracks: Vec<Track>,
+    },
+    RemoveBlock {
+        ids: Vec<EntryId>,
+    },
+    MoveBlock {
+        ids: Vec<EntryId>,
+        before: Option<EntryId>,
+    },
     PlayNow {
         track: Track,
     },
@@ -135,13 +145,13 @@ impl Action {
             return true;
         }
         match self {
-            Self::Append { .. } => permissions.add,
+            Self::Append { .. } | Self::EnqueueNext { .. } => permissions.add,
             Self::PlayNow { .. } => permissions.add && permissions.play && permissions.skip,
             Self::Replace { .. } => {
                 permissions.add && permissions.remove && permissions.play && permissions.skip
             }
-            Self::Remove { .. } | Self::Clear => permissions.remove,
-            Self::Move { .. } => permissions.reorder,
+            Self::Remove { .. } | Self::RemoveBlock { .. } | Self::Clear => permissions.remove,
+            Self::Move { .. } | Self::MoveBlock { .. } => permissions.reorder,
             Self::Shuffle { .. } => permissions.shuffle,
             Self::Repeat { .. } => permissions.repeat,
             Self::Play => permissions.play,
@@ -210,13 +220,31 @@ impl SharedState {
             t!("gam.state.no_permission")
         );
         match action {
-            Action::Append { tracks } => {
+            Action::Append { tracks } | Action::EnqueueNext { tracks } => {
                 ensure!(
                     !tracks.is_empty() && tracks.len() <= 4096,
                     "{}",
                     t!("gam.state.check_track_list")
                 );
-                self.queue.append(tracks.clone())?;
+                if matches!(action, Action::EnqueueNext { .. }) {
+                    self.queue.enqueue_next(tracks.clone())?;
+                } else {
+                    self.queue.append(tracks.clone())?;
+                }
+            }
+            Action::RemoveBlock { ids } => {
+                ensure!(
+                    self.queue.remove_block(ids),
+                    "{}",
+                    t!("gam.state.no_track_to_remove")
+                );
+            }
+            Action::MoveBlock { ids, before } => {
+                ensure!(
+                    self.queue.move_block(ids, *before),
+                    "{}",
+                    t!("gam.state.cannot_reorder")
+                );
             }
             Action::PlayNow { track } => {
                 self.queue.play_now(track.clone())?;
@@ -235,7 +263,7 @@ impl SharedState {
             }
             Action::Remove { id } => {
                 ensure!(
-                    self.queue.remove(*id),
+                    self.queue.remove_block(&[*id]),
                     "{}",
                     t!("gam.state.no_track_to_remove")
                 );
@@ -335,6 +363,66 @@ impl SharedState {
 mod tests {
     use super::*;
     use crate::crypto::identifier;
+
+    #[test]
+    fn shared_block_edits_check_permissions_and_preserve_playback() {
+        let host = identifier();
+        let member = identifier();
+        let mut state = SharedState::default();
+        let track = Track {
+            uri: "spotify:track:aaaaaaaaaaaaaaaaaaaaaa".into(),
+            ..Default::default()
+        };
+        state
+            .queue
+            .append(vec![track.clone(), track.clone()])
+            .unwrap();
+        state.queue.start();
+        state.position_ms = 123;
+        state.default_permissions = Permissions::none();
+        let actions = [
+            (
+                Action::EnqueueNext {
+                    tracks: vec![track.clone(), track],
+                },
+                Permissions {
+                    add: true,
+                    ..Permissions::none()
+                },
+                vec![2, 3, 1],
+            ),
+            (
+                Action::MoveBlock {
+                    ids: vec![2, 3],
+                    before: None,
+                },
+                Permissions {
+                    reorder: true,
+                    ..Permissions::none()
+                },
+                vec![1, 2, 3],
+            ),
+            (
+                Action::RemoveBlock { ids: vec![2, 3] },
+                Permissions {
+                    remove: true,
+                    ..Permissions::none()
+                },
+                vec![1],
+            ),
+        ];
+        for (action, permissions, expected) in actions {
+            let before = state.clone();
+            assert!(state.apply(&member, &host, &identifier(), &action).is_err());
+            assert_eq!(state, before);
+            state.permissions.insert(member.clone(), permissions);
+            state.apply(&member, &host, &identifier(), &action).unwrap();
+            assert_eq!(state.queue.pending_ids(), expected);
+            assert!(!state.playing);
+            assert_eq!(state.position_ms, 123);
+            assert_eq!(state.queue.current().unwrap().id, 0);
+        }
+    }
 
     #[test]
     fn host_completion_rotates_the_shared_queue_exactly_once() {

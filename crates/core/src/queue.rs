@@ -65,6 +65,37 @@ impl Queue {
         Ok(count)
     }
 
+    pub fn enqueue_next(&mut self, tracks: Vec<Track>) -> Result<usize> {
+        let start = self.order.len() - self.pending_ids().len();
+        let insert = self
+            .pending_ids()
+            .iter()
+            .filter_map(|id| self.indices.get(id).copied())
+            .min()
+            .unwrap_or(self.entries.len());
+        let count = self.append(tracks)?;
+        Arc::make_mut(&mut self.order)[start..].rotate_right(count);
+        Arc::make_mut(&mut self.entries)[insert..].rotate_right(count);
+        self.reindex();
+        Ok(count)
+    }
+
+    pub fn undo_edit(&mut self, mut previous: Self) -> bool {
+        if self.current().map(|entry| entry.id) != previous.current().map(|entry| entry.id) {
+            return false;
+        }
+        if let Some(current) = self.current() {
+            let index = previous.indices[&current.id];
+            Arc::make_mut(&mut previous.entries)[index] =
+                self.entries[self.indices[&current.id]].clone();
+        }
+        previous.next_id = previous.next_id.max(self.next_id);
+        previous.finished = self.finished;
+        previous.set_repeat(self.repeat);
+        *self = previous;
+        true
+    }
+
     pub fn play_now(&mut self, track: Track) -> Result<QueueEntry> {
         let id = self.push(track)?;
         let order = Arc::make_mut(&mut self.order);
@@ -217,14 +248,37 @@ impl Queue {
         true
     }
 
-    pub fn move_before(&mut self, id: EntryId, before: Option<EntryId>) -> bool {
+    fn block_start(&self, ids: &[EntryId]) -> Option<usize> {
         if self.indices.len() != self.order.len() {
-            return false;
+            return None;
         }
         let pending = self.pending_ids();
-        let Some(from) = pending.iter().position(|candidate| *candidate == id) else {
+        let first = ids.first()?;
+        let start = pending.iter().position(|id| id == first)?;
+        pending[start..].starts_with(ids).then_some(start)
+    }
+
+    pub fn remove_block(&mut self, ids: &[EntryId]) -> bool {
+        let Some(start) = self.block_start(ids) else {
             return false;
         };
+        let index = self.order.len() - self.pending_ids().len() + start;
+        Arc::make_mut(&mut self.order).drain(index..index + ids.len());
+        let removed: std::collections::HashSet<_> = ids.iter().copied().collect();
+        Arc::make_mut(&mut self.entries).retain(|entry| !removed.contains(&entry.id));
+        self.reindex();
+        true
+    }
+
+    pub fn move_before(&mut self, id: EntryId, before: Option<EntryId>) -> bool {
+        self.move_block(&[id], before)
+    }
+
+    pub fn move_block(&mut self, ids: &[EntryId], before: Option<EntryId>) -> bool {
+        let Some(from) = self.block_start(ids) else {
+            return false;
+        };
+        let pending = self.pending_ids();
         let to = match before {
             Some(target) => {
                 let Some(index) = pending.iter().position(|candidate| *candidate == target) else {
@@ -234,15 +288,15 @@ impl Queue {
             }
             None => pending.len(),
         };
-        if to == from || to == from + 1 {
+        if (from..=from + ids.len()).contains(&to) {
             return false;
         }
         let start = self.order.len() - pending.len();
         let pending = &mut Arc::make_mut(&mut self.order)[start..];
         if from < to {
-            pending[from..to].rotate_left(1);
+            pending[from..to].rotate_left(ids.len());
         } else {
-            pending[to..=from].rotate_right(1);
+            pending[to..from + ids.len()].rotate_right(ids.len());
         }
         self.entries = self
             .order

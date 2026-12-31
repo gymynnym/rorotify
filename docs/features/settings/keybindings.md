@@ -32,7 +32,13 @@ Each region remembers its last cursor position during the session. When the curs
 
 Press `Shift+F10` on a selected track in the center list or search grid to open the [track menu](../library/details.md#track-controls). In the menu and playlist picker, use `↑` / `↓` to select an item, `Enter` to activate it, or `Esc` to close.
 
-Press `a` in the saved library list or center view to append a track to the end of the queue. Selecting an album or playlist appends all of its tracks. Inside an editable playlist detail view (see [Track List Details](../library/details.md#library-actions)), `x` removes the focused track and `m` enters the same keyboard reorder mode as the queue (`Enter` confirms, `Esc` cancels; disabled while filtering).
+Press `a` in the saved library list or center view to append a track to the end of the queue. Selecting an album or playlist appends all of its tracks. Press `Shift+A` (`library.enqueue_next`) to queue the selection immediately after the current track.
+
+Press `v` (`library.visual` or `queue.visual`) on a track and move the cursor to select a range in either direction. Press `v` again or `Esc` to cancel. In the center view, `a` or `Shift+A` queues the playable tracks in display order. A failed request keeps the selection for retry. Exit range selection before opening the single-track menu with `Shift+F10`. In the queue, `x` removes the selection and `m` moves it as a block. Starting on the current track selects the first upcoming entry.
+
+Press `3` then `/` to search the queue. With a match or an empty query, press `Enter` to return to the queue cursor, and `Esc` to close search. Press `u` (`queue.undo`) in the local queue to [undo an edit](../playback/queue.md#queue-operations), even when the queue is empty.
+
+Inside an editable playlist detail view (see [Track List Details](../library/details.md#library-actions)), `x` removes the focused track and `m` enters the same keyboard reorder mode as the queue (`Enter` confirms, `Esc` cancels; disabled while filtering).
 
 In the right queue, `x` removes an upcoming track. Pressing `m` outlines the item to move and shows an insertion line for the target position. Choose the destination with arrow or page keys, then press `Enter` to confirm or `Esc` to cancel. Before confirmation, the queue order and shuffle state remain unchanged. Confirming a reorder turns off shuffle.
 

@@ -314,6 +314,14 @@ fn card(
                     client.navigate_library(target.clone(), window, cx)
                 }))
         })
+        .when(
+            matches!(item, Item::Song(song) if !song.unavailable)
+                && client
+                    .cursor
+                    .song_span()
+                    .is_some_and(|range| range.contains(&index)),
+            |row| row.bg(cx.theme().ring.opacity(0.20)),
+        )
         .map(|row| {
             client
                 .cursor

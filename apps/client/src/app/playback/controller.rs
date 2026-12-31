@@ -128,6 +128,7 @@ impl Playback {
             status: t!("playback.status.connecting_spotify").into_owned(),
             busy: false,
             queue_visible: 0..24,
+            queue_history: Default::default(),
             user_id: None,
             user_name: None,
             user_avatar: None,

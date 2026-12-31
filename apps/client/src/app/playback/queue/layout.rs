@@ -20,6 +20,7 @@ pub(in crate::app::playback) fn row_height(collapsed: bool) -> f32 {
 pub(crate) fn render(
     playback: &Playback,
     cursor: &crate::app::cursor::Cursor,
+    search: Option<&super::QueueSearch>,
     gam: bool,
     collapsed: bool,
     cx: &mut Context<Client>,
@@ -55,6 +56,16 @@ pub(crate) fn render(
                         .child(div().flex_1())
                         .child(
                             icon_button(
+                                "queue-search",
+                                IconName::Search,
+                                t!("playback.queue.search").into_owned(),
+                            )
+                            .on_click(cx.listener(
+                                |client, _, window, cx| client.open_queue_search(window, cx),
+                            )),
+                        )
+                        .child(
+                            icon_button(
                                 "clear-local-queue",
                                 IconName::ListX,
                                 t!("playback.queue.clear_all").into_owned(),
@@ -73,6 +84,9 @@ pub(crate) fn render(
                         ),
                 )
                 .child(Separator::horizontal())
+                .when_some(search, |panel, search| {
+                    panel.child(search.render(cursor, cx))
+                })
         })
         .child(
             div()
@@ -99,6 +113,17 @@ pub(crate) fn render(
                         playback.queue.visible_ids().len(),
                         cx.processor(|client, range: std::ops::Range<usize>, _, cx| {
                             let queue = &client.playback.queue;
+                            let selected = client
+                                .cursor
+                                .moving
+                                .as_ref()
+                                .map(|edit| edit.ids.as_ref())
+                                .or_else(|| {
+                                    client.cursor.visual.as_ref().and_then(|_| {
+                                        client.cursor.selected_entries(queue.pending_ids())
+                                    })
+                                })
+                                .unwrap_or_default();
                             queue
                                 .visible_ids()
                                 .get(range)
@@ -110,6 +135,7 @@ pub(crate) fn render(
                                         &client.playback,
                                         &client.cursor,
                                         entry,
+                                        selected.contains(&entry.id),
                                         client.queue_collapsed,
                                         cx,
                                     )
@@ -155,6 +181,7 @@ fn row(
     playback: &Playback,
     cursor: &crate::app::cursor::Cursor,
     entry: &QueueEntry,
+    selected: bool,
     collapsed: bool,
     cx: &mut Context<Client>,
 ) -> impl IntoElement + use<> {
@@ -175,6 +202,7 @@ fn row(
         .when(collapsed, |row| row.p_2())
         .border_t_1()
         .border_color(gpui::transparent_black())
+        .when(selected, |row| row.bg(cx.theme().ring.opacity(0.20)))
         .map(|row| cursor.mark(Target::Entry(id), row, cx))
         .capture_any_mouse_down(cx.listener(
             move |client, event: &gpui::MouseDownEvent, window, cx| {
@@ -250,7 +278,7 @@ fn row(
                     }
                 })),
         )
-        .when_some(cursor.moving, |row, edit| {
+        .when_some(cursor.moving.as_ref(), |row, edit| {
             let end = edit.before.is_none() && playback.queue.pending_ids().last() == Some(&id);
             row.when(edit.before == Some(id) || end, |row| {
                 row.child(

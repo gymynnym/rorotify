@@ -13,7 +13,7 @@ mod shared;
 mod volume;
 
 pub(super) use layout::render;
-pub(super) use queue::render as queue;
+pub(super) use queue::{QueueSearch, render as queue};
 
 use crate::integration::playback::PlaybackConnection;
 use gpui::Task;
@@ -22,6 +22,7 @@ use rorotify_core::{Device, PlaybackState};
 pub(super) struct Playback {
     state: PlaybackState,
     queue: queue::Queue,
+    queue_history: std::collections::VecDeque<queue::Queue>,
     queue_store: queue::QueueStore,
     external_device_queue: bool,
     active_session_id: Option<u64>,

@@ -113,7 +113,7 @@ pub(super) fn interactive(
         .on_click(
             cx.listener(move |client, event: &gpui::ClickEvent, window, cx| {
                 if event.click_count() == 2 {
-                    client.library_target(Target::Item(index), false, window, cx);
+                    client.library_target(Target::Item(index), QueueAction::Play, window, cx);
                 }
             }),
         )
@@ -198,7 +198,7 @@ pub(super) fn controls(
 }
 
 impl Library {
-    fn song_at(&self, index: usize) -> Option<&Song> {
+    pub(in crate::app) fn song_at(&self, index: usize) -> Option<&Song> {
         let offset = usize::from(self.main_has_liked_songs());
         match self.page.items.get(index.checked_sub(offset)?)? {
             Item::Song(song) if !song.unavailable && !self.pending_page() => Some(song),
@@ -213,7 +213,10 @@ impl Client {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !self.focus.is_focused(window) || self.library.playlist_moving() {
+        if !self.focus.is_focused(window)
+            || self.library.playlist_moving()
+            || self.cursor.visual.is_some()
+        {
             return false;
         }
         let Some(MenuAnchor { index, position }) = self.library.song_menu.anchor.get() else {
@@ -269,6 +272,12 @@ impl Client {
             IconName::Plus,
             permissions.enqueue,
             QueueAction::Enqueue,
+        );
+        let enqueue_next = queue_item(
+            t!("library.enqueue_next").into_owned(),
+            IconName::SkipForward,
+            permissions.enqueue,
+            QueueAction::EnqueueNext,
         );
         let playlist_uri = uri.clone();
         let playlist = PopupMenuItem::new(t!("library.add_to_playlist").into_owned())
@@ -326,6 +335,7 @@ impl Client {
             menu.action_context(self.focus.clone())
                 .accessibility_label(t!("library.track_actions").into_owned())
                 .item(enqueue)
+                .item(enqueue_next)
                 .item(play)
                 .separator()
                 .item(playlist)

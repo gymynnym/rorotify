@@ -1,7 +1,7 @@
 use super::{Playback, queue::Queue};
 use crate::app::{
     Client,
-    cursor::{Reorder, Section, Target},
+    cursor::{Reorder, Section, Target, Visual},
 };
 use gpui::{Context, Render, WeakEntity, Window, div, prelude::*};
 use gpui_kit::component::v_flex;
@@ -80,7 +80,7 @@ impl Render for Player {
 pub(in crate::app) struct QueuePanel {
     pub client: WeakEntity<Client>,
     presentation: Option<QueuePresentation>,
-    cursor: Option<(Option<Target>, Option<Reorder>)>,
+    cursor: Option<(Option<Target>, Option<Reorder>, Option<Visual>)>,
 }
 impl QueuePanel {
     pub fn new(client: WeakEntity<Client>) -> Self {
@@ -99,6 +99,7 @@ impl Render for QueuePanel {
                 super::queue(
                     &client.playback,
                     &client.cursor,
+                    client.queue_search.as_ref(),
                     client.gam.active(),
                     client.queue_collapsed,
                     cx,
@@ -113,8 +114,13 @@ impl Client {
         self.player_region.update(cx, |_, cx| cx.notify());
     }
     pub(in crate::app) fn notify_queue_cursor(&self, cx: &mut Context<Self>) {
-        let cursor = (self.cursor.active == Some(Section::Queue))
-            .then(|| (self.cursor.current(), self.cursor.moving));
+        let cursor = (self.cursor.active == Some(Section::Queue)).then(|| {
+            (
+                self.cursor.current(),
+                self.cursor.moving.clone(),
+                self.cursor.visual.clone(),
+            )
+        });
         if self.queue_region.read(cx).cursor != cursor {
             self.queue_region.update(cx, |panel, cx| {
                 panel.cursor = cursor;
@@ -125,6 +131,9 @@ impl Client {
 
     pub(in crate::app) fn notify_queue(&mut self, cx: &mut Context<Self>) {
         self.validate_reorder();
+        if self.cursor.active == Some(Section::Queue) {
+            self.reconcile_queue_cursor();
+        }
         self.notify_queue_cursor(cx);
         let layout = QueueLayout {
             gam: self.gam.active(),
@@ -146,6 +155,7 @@ impl Client {
             changed
         });
         if changed {
+            self.refresh_queue_matches(cx);
             self.request_queue_artwork(cx);
             self.sync_os_media();
         }

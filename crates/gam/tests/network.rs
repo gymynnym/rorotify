@@ -231,6 +231,34 @@ async fn exercise(relay_only: bool) {
             !v.state.playing && (20_000..22_000).contains(&v.state.position_ms)
         })
         .await;
+    let original = paused.state.queue.pending_ids();
+    member.action(Action::EnqueueNext {
+        tracks: vec![test_track(), test_track()],
+    });
+    let inserted = host
+        .until("inserted after current", |v| {
+            let pending = v.state.queue.pending_ids();
+            pending.len() == original.len() + 2 && pending.ends_with(original)
+        })
+        .await;
+    let ids = inserted.state.queue.pending_ids()[..2].to_vec();
+    member.action(Action::MoveBlock {
+        ids: ids.clone(),
+        before: None,
+    });
+    host.until("moved selected tracks", |v| {
+        v.state.queue.pending_ids().ends_with(&ids)
+    })
+    .await;
+    member.action(Action::RemoveBlock { ids });
+    let restored = host
+        .until("removed selected tracks", |v| {
+            v.state.queue.pending_ids() == original
+        })
+        .await;
+    assert_eq!(restored.state.queue.current(), paused.state.queue.current());
+    assert_eq!(restored.state.position_ms, paused.state.position_ms);
+    assert!(!restored.state.playing);
     let third = Participant::start(
         &server.endpoint,
         "Late Member",

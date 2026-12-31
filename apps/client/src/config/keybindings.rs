@@ -53,6 +53,9 @@ pub(crate) enum Command {
     Previous,
     Activate,
     Enqueue,
+    EnqueueNext,
+    Visual,
+    Undo,
     Play,
     Remove,
     Move,
@@ -266,6 +269,26 @@ mod tests {
             let stroke = Keystroke::parse_with_os(raw, OperatingSystem::Mac).unwrap();
             assert_eq!(keys.lookup(&stroke, &[Global]), expected, "for {raw}");
         }
+    }
+
+    #[test]
+    fn queue_edit_bindings_are_scoped_and_customizable() {
+        let bindings = Bindings::parse("[queue]\nundo=['z']", OperatingSystem::Mac).unwrap();
+        for (key, scope, command) in [
+            ("shift-a->A", Scope::Library, Command::EnqueueNext),
+            ("v", Scope::Library, Command::Visual),
+            ("v", Scope::Queue, Command::Visual),
+            ("z", Scope::Queue, Command::Undo),
+        ] {
+            assert_eq!(
+                bindings.lookup(&Keystroke::parse(key).unwrap(), &[scope]),
+                Some((scope, command))
+            );
+        }
+        assert_eq!(
+            bindings.lookup(&Keystroke::parse("u").unwrap(), &[Scope::Queue]),
+            None
+        );
     }
 
     #[test]

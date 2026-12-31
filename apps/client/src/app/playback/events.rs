@@ -70,7 +70,11 @@ impl Playback {
                                 .next()
                                 .is_some_and(|next| next.track.uri == track.uri)
                         {
+                            let previous = self.queue.current().map(|entry| entry.id);
                             self.queue.advance(true);
+                            if self.queue.current().map(|entry| entry.id) != previous {
+                                self.queue_history.clear();
+                            }
                             self.queue.update_current(track);
                             changes.queue = true;
                         }
@@ -149,11 +153,14 @@ impl Playback {
                             self.pending_device = Some((request, device));
                         }
                     }
-                    if self
-                        .transition_backup
-                        .as_ref()
-                        .is_some_and(|(request, _)| *request == id)
+                    if let Some((request, queue)) = &self.transition_backup
+                        && *request == id
                     {
+                        if queue.current().map(|entry| entry.id)
+                            != self.queue.current().map(|entry| entry.id)
+                        {
+                            self.queue_history.clear();
+                        }
                         self.transition_backup = None;
                         self.queue_store.save(&self.queue);
                     }

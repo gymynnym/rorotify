@@ -134,6 +134,7 @@ library:
   close_search: "Close search"
   track_actions: "More track actions"
   play_now: "Play now"
+  enqueue_next: "Play next"
   enqueue: "Add to queue"
   like_track: "Like track"
   unlike_track: "Remove from Liked Songs"
@@ -252,6 +253,8 @@ playback:
     loading: "Loading devices…"
     none_available: "No available devices."
   queue:
+    search: "Search queue"
+    visual: "Visual selection"
     local: "Local"
     clear_all: "Clear upcoming tracks"
     empty: "No upcoming tracks."

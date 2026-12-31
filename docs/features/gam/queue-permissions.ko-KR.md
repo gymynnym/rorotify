@@ -6,9 +6,9 @@
 
 | 권한 | 허용하는 동작 |
 | --- | --- |
-| `queue.add` | 곡과 곡 목록을 대기열에 추가 |
-| `queue.remove` | 대기 중인 곡 삭제와 전체 대기 곡 삭제 |
-| `queue.reorder` | 대기 중인 곡 순서 변경 |
+| `queue.add` | 곡과 곡 목록을 현재 곡 바로 뒤 또는 대기열 끝에 추가 |
+| `queue.remove` | 대기 곡 개별 삭제, 범위 삭제와 전체 삭제 |
+| `queue.reorder` | 대기 곡을 개별 또는 범위 단위로 이동 |
 | `queue.shuffle` | 셔플 활성화와 해제 |
 | `playback.play` | 현재 항목 재생 시작과 재개 |
 | `playback.pause` | 재생 일시정지 |

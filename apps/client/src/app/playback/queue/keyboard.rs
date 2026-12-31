@@ -1,7 +1,7 @@
 use crate::{
     app::{
         Client, Overlay,
-        cursor::{Reorder, Section, Target},
+        cursor::{Cursor, Reorder, Section, Target, Visual, span},
     },
     config::keybindings::Command,
 };
@@ -51,6 +51,29 @@ fn step(index: usize, len: usize, header: bool, rows: usize, key: Command) -> us
     }
 }
 
+fn selection<'a>(pending: &'a [u64], id: u64, visual: Option<&Visual>) -> Option<&'a [u64]> {
+    let end = pending.iter().position(|entry| *entry == id)?;
+    let start = match visual {
+        None => end,
+        Some(Visual::Queue {
+            anchor,
+            pending: snapshot,
+            ..
+        }) if snapshot.as_ref() == pending => pending.iter().position(|entry| entry == anchor)?,
+        _ => return None,
+    };
+    Some(&pending[span(start, end)])
+}
+
+impl Cursor {
+    pub(super) fn selected_entries<'a>(&self, pending: &'a [u64]) -> Option<&'a [u64]> {
+        let Target::Entry(id) = self.current()? else {
+            return None;
+        };
+        selection(pending, id, self.visual.as_ref())
+    }
+}
+
 impl Client {
     fn clear_available(&self) -> bool {
         !self.queue_collapsed
@@ -58,7 +81,7 @@ impl Client {
             && self.playback.permits(&Action::Clear)
     }
 
-    fn select_entry(&mut self, index: usize, scroll: bool) {
+    pub(super) fn select_entry(&mut self, index: usize, scroll: bool) {
         let ids = self.playback.queue.visible_ids();
         if ids.is_empty() {
             self.cursor.clear_target(Section::Queue);
@@ -103,6 +126,21 @@ impl Client {
         if count == 0 {
             return;
         }
+        if matches!(self.cursor.visual, Some(Visual::Queue { .. })) {
+            let first = usize::from(self.playback.queue.current().is_some());
+            if first < count {
+                let next = step(
+                    self.cursor.queue_index.saturating_sub(first),
+                    count - first,
+                    false,
+                    self.playback.queue_page(),
+                    key,
+                );
+                self.select_entry(first + next, true);
+                self.notify_queue_cursor(cx);
+            }
+            return;
+        }
         let header = self.clear_available();
         let offset = usize::from(header);
         let index = if self.cursor.current() == Some(Target::Clear) {
@@ -126,11 +164,18 @@ impl Client {
     }
 
     pub(in crate::app) fn validate_reorder(&mut self) {
+        if let Some(Visual::Queue { pending, gam, .. }) = &self.cursor.visual
+            && (self.overlay != Overlay::None
+                || *gam != self.gam.active()
+                || pending.as_ref() != self.playback.queue.pending_ids())
+        {
+            self.cursor.visual = None;
+        }
         if let Some(edit) = self.cursor.moving.as_mut()
             && (self.overlay != Overlay::None
                 || !edit.sync(self.playback.queue.pending_ids(), self.gam.active())
                 || !self.playback.permits(&Action::Move {
-                    id: edit.id,
+                    id: edit.ids[0],
                     before: edit.before,
                 }))
         {
@@ -139,18 +184,29 @@ impl Client {
     }
 
     pub(in crate::app) fn queue_key(&mut self, command: Command, cx: &mut Context<Self>) {
+        let editing = self.cursor.moving.is_some() || self.cursor.visual.is_some();
         self.validate_reorder();
+        if editing && self.cursor.moving.is_none() && self.cursor.visual.is_none() {
+            cx.notify();
+            return;
+        }
+        if command == Command::Undo {
+            self.cursor.visual = None;
+            self.playback.undo_queue_edit();
+            self.focus_queue();
+            cx.notify();
+            return;
+        }
         let Some(Target::Entry(id)) = self.cursor.current() else {
             return;
         };
         let playback = &mut self.playback;
-        if let Some(mut edit) = self.cursor.moving {
+        if let Some(mut edit) = self.cursor.moving.take() {
             match command {
-                Command::Cancel => self.cursor.moving = None,
+                Command::Cancel => {}
                 Command::Confirm => {
-                    self.cursor.moving = None;
                     if edit.changed() {
-                        playback.move_entry(edit.id, edit.before);
+                        playback.move_entries(&edit.ids, edit.before);
                     }
                 }
                 _ => {
@@ -169,22 +225,55 @@ impl Client {
             self.focus_queue();
         } else {
             match command {
-                Command::Play if playback.permits(&Action::Select { id }) => {
+                Command::Visual => {
+                    let pending = playback.queue.pending_ids();
+                    if self.cursor.visual.is_some() {
+                        self.cursor.visual = None;
+                    } else if let Some(&anchor) =
+                        pending.iter().find(|entry| **entry == id).or_else(|| {
+                            playback
+                                .queue
+                                .current()
+                                .filter(|entry| entry.id == id)
+                                .and_then(|_| pending.first())
+                        })
+                    {
+                        self.cursor.visual = Some(Visual::Queue {
+                            anchor,
+                            pending: pending.into(),
+                            gam: self.gam.active(),
+                        });
+                        if anchor != id {
+                            self.select_entry(1, true);
+                        }
+                    }
+                }
+                Command::Play
+                    if self.cursor.visual.is_none() && playback.permits(&Action::Select { id }) =>
+                {
                     playback.play_entry(id)
                 }
-                Command::Remove
-                    if playback.permits(&Action::Remove { id })
-                        && playback.queue.current().is_none_or(|entry| entry.id != id)
-                        && playback.queue.visible_ids().get(self.cursor.queue_index)
-                            == Some(&id) =>
-                {
-                    playback.remove_entry(id);
-                    self.reconcile_queue_cursor();
+                Command::Remove if playback.permits(&Action::Remove { id }) => {
+                    if let Some(ids) = self.cursor.selected_entries(playback.queue.pending_ids()) {
+                        let ids = ids.to_vec();
+                        self.cursor.queue_index = playback
+                            .queue
+                            .visible_ids()
+                            .iter()
+                            .position(|entry| *entry == ids[0])
+                            .unwrap_or_default();
+                        self.cursor.visual = None;
+                        playback.remove_entries(&ids);
+                        self.reconcile_queue_cursor();
+                    }
                 }
                 Command::Move if playback.permits(&Action::Move { id, before: None }) => {
                     let pending = playback.queue.pending_ids();
-                    if pending.len() > 1 {
-                        self.cursor.moving = Reorder::start(pending, id, self.gam.active());
+                    if let Some(ids) = self.cursor.selected_entries(pending)
+                        && let Some(edit) = Reorder::start(pending, ids, self.gam.active())
+                    {
+                        self.cursor.moving = Some(edit);
+                        self.cursor.visual = None;
                     }
                 }
                 _ => {}
@@ -197,6 +286,21 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reverse_selection_preserves_display_order_and_rejects_stale_ids() {
+        let ids = [3, 8, 5, 2];
+        let visual = Visual::Queue {
+            anchor: 5,
+            pending: ids.into(),
+            gam: false,
+        };
+        assert_eq!(selection(&ids, 3, Some(&visual)), Some(&ids[..3]));
+        assert_eq!(selection(&ids, 2, Some(&visual)), Some(&ids[2..]));
+        assert_eq!(selection(&ids, 8, None), Some(&ids[1..2]));
+        assert_eq!(selection(&[3, 5, 2], 3, Some(&visual)), None);
+        assert_eq!(selection(&ids, 1, Some(&visual)), None);
+    }
+
     #[test]
     fn follows_entry_identity_after_order_changes() {
         assert_eq!(position(&[10, 20, 30], 20, 1), Some(1));

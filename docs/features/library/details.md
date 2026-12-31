@@ -18,18 +18,19 @@ As you approach the end of the track list, the next page is fetched automaticall
 
 Track rows and search cards show **More track actions** and a filled heart for liked tracks. Hover over an unliked track or select it with the keyboard to reveal an outline heart. The artwork stays unobstructed and the title and other columns stay in place.
 
-Click **More track actions** or right-click the track to add it to the queue, play it now, add it to a playlist, or like or unlike it. Select a credited artist to open [Artist Details](artists.md). Only editable playlists show a separate removal option at the bottom of the menu. Both the menu and the playlist picker support [keyboard navigation](../settings/keybindings.md#queue-and-playback).
+Click **More track actions** or right-click the track to add it to the queue, play it next, play it now, add it to a playlist, or like or unlike it. Select a credited artist to open [Artist Details](artists.md). Only editable playlists show a separate removal option at the bottom of the menu. Both the menu and the playlist picker support [keyboard navigation](../settings/keybindings.md#queue-and-playback).
 
 ## Playback and Queue Actions
 
-Double-click the track or select **Play now** from its menu to start playback. All playback actions operate through the [Rorotify local queue](../playback/queue.md) and never read or modify Spotify's queue. In Gam, [participant permissions](../gam/queue-permissions.md) determine whether **Play now** and **Add to queue** are available independently.
+Double-click the track or select **Play now** from its menu to start playback. All playback actions operate through the [Rorotify local queue](../playback/queue.md) and never read or modify Spotify's queue. In Gam, [participant permissions](../gam/queue-permissions.md) determine which queue actions are available.
 
 - **Play now**: Plays the selected track first while keeping existing upcoming tracks in the queue.
+- **Play next** queues the track immediately after the current entry without interrupting playback. If there is no current entry, it goes first. The [keyboard shortcuts](../settings/keybindings.md#queue-and-playback) also support a range of tracks or a whole collection.
 - **Add to queue**: Appends the selected track to the end of the local queue without starting playback.
 - **Play all**: Replaces the local queue with all playable tracks across every page and plays the first track, preserving shuffle and repeat settings.
 - **Add all to queue**: Appends all playable tracks across every page to the end of the existing queue.
 
-Loading the full track list for **Play all** or **Add all to queue** runs on a worker thread separate from normal browsing and playback. All pages are fetched before applying the result at once, preserving duplicates and original order while excluding unavailable tracks (reported in a notification). If cancelled or if fetching fails, the existing queue remains unchanged; if the playback request itself fails, the previous queue is restored.
+Loading a full collection for **Play all**, **Play next** or **Add all to queue** runs on a worker thread separate from normal browsing and playback. All pages are fetched before applying the result at once, preserving duplicates and original order while excluding unavailable tracks (reported in a notification). Joining or leaving Gam or reconnecting Spotify cancels pending collection loads so tracks cannot enter a different queue. Cancellation or a failed fetch preserves the existing queue. A failed playback request restores the previous queue.
 
 ## Library Actions
 

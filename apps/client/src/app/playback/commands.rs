@@ -84,8 +84,11 @@ impl Playback {
                 }
             }
             PlaybackCommand::Shuffle(enabled) => {
-                self.queue.set_shuffle(enabled);
-                self.queue_store.save(&self.queue);
+                if self.queue.shuffled() != enabled {
+                    let previous = self.queue.clone();
+                    self.queue.set_shuffle(enabled);
+                    self.record_queue_edit(previous);
+                }
             }
             PlaybackCommand::Repeat(repeat) => {
                 self.queue.set_repeat(repeat);

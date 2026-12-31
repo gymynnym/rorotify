@@ -401,7 +401,13 @@ impl Client {
     pub(super) fn status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let alert = self.status_item().map(|item| self.status_alert(item, cx));
         let move_hint = (self.cursor.moving.is_some() || self.library.playlist_moving())
-            .then(|| self.bindings.move_hint());
+            .then(|| self.bindings.move_hint())
+            .or_else(|| {
+                self.cursor
+                    .visual
+                    .as_ref()
+                    .map(|_| t!("playback.queue.visual").into_owned())
+            });
         let left_area = h_flex()
             .w_full()
             .min_w_0()

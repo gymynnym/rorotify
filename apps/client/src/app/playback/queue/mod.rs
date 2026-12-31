@@ -3,6 +3,8 @@ mod drag;
 mod keyboard;
 mod layout;
 mod path;
+mod search;
+pub(in crate::app) use search::QueueSearch;
 pub(super) mod persistence;
 mod store;
 

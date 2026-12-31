@@ -90,9 +90,24 @@ impl Target {
 
 pub(super) type Click = dyn Fn(&ClickEvent, &mut Window, &mut App);
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Visual {
+    Songs(usize),
+    Queue {
+        anchor: u64,
+        pending: std::sync::Arc<[u64]>,
+        gam: bool,
+    },
+}
+
+pub(super) fn span(a: usize, b: usize) -> std::ops::RangeInclusive<usize> {
+    a.min(b)..=a.max(b)
+}
+
 pub(super) struct Cursor {
     pub active: Option<Section>,
     last: [Option<Target>; 6],
+    pub visual: Option<Visual>,
     pub moving: Option<Reorder>,
     pub queue_index: usize,
     pub gam: FocusHandle,
@@ -105,6 +120,7 @@ impl Cursor {
         Self {
             active: None,
             last: [None; 6],
+            visual: None,
             moving: None,
             queue_index: 0,
             gam: cx.focus_handle(),
@@ -152,6 +168,7 @@ impl Cursor {
         }
         self.active = None;
         self.moving = None;
+        self.visual = None;
     }
 
     pub fn clear_target(&mut self, section: Section) {
@@ -174,6 +191,19 @@ impl Cursor {
         BoxShadow::new(px(0.), px(0.), cx.theme().ring.opacity(0.65))
             .spread_radius(px(2.))
             .inset()
+    }
+
+    pub fn cancel_song_selection(&mut self) {
+        if matches!(self.visual, Some(Visual::Songs(_))) {
+            self.visual = None;
+        }
+    }
+
+    pub fn song_span(&self) -> Option<std::ops::RangeInclusive<usize>> {
+        match (&self.visual, self.current()) {
+            (Some(Visual::Songs(anchor)), Some(Target::Item(end))) => Some(span(*anchor, end)),
+            _ => None,
+        }
     }
 
     pub fn mark<E: Styled>(&self, target: Target, element: E, cx: &App) -> E {

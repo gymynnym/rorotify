@@ -134,6 +134,7 @@ library:
   close_search: "关闭搜索"
   track_actions: "更多歌曲操作"
   play_now: "立即播放"
+  enqueue_next: "下一首播放"
   enqueue: "添加到队列"
   like_track: "点赞曲目"
   unlike_track: "取消点赞"
@@ -252,6 +253,8 @@ playback:
     loading: "正在加载设备…"
     none_available: "没有可用的设备。"
   queue:
+    search: "搜索队列"
+    visual: "范围选择"
     local: "本地"
     clear_all: "清空待播曲目"
     empty: "没有待播曲目。"
